@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>每日锻炼记录</title>
+<meta name="theme-color" content="#0e1013">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="锻炼记录">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<style>
+:root{
+  --bg:#0e1013; --panel:#171a20; --card:#1d2128; --line:#2a2f38;
+  --t1:#f2f4f7; --t2:#aab2bd; --t3:#6b7480;
+  --acc:#ff6900; --acc-h:#e85d00; --good:#22c55e; --danger:#ef4444;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--t1);
+  font-family:-apple-system,'PingFang SC',system-ui,sans-serif;
+  min-height:100vh;padding-bottom:calc(32px + env(safe-area-inset-bottom));
+}
+.app{max-width:520px;margin:0 auto;padding:0 14px}
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(14,16,19,.92);backdrop-filter:blur(10px);padding:calc(14px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line)}
+.toprow{display:flex;align-items:center;gap:8px}
+.brand{font-weight:800;font-size:18px;display:flex;align-items:center;gap:7px}
+.brand .dot{width:10px;height:10px;border-radius:3px;background:var(--acc)}
+.brand span small{display:block;font-weight:500;font-size:11px;color:var(--t3)}
+.hdr-spacer{flex:1}
+.iconbtn{background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:10px;width:38px;height:38px;font-size:18px;cursor:pointer}
+.iconbtn:active{transform:scale(.92)}
+.daterow{display:flex;align-items:center;gap:6px;margin-top:10px}
+.datebox{flex:1;text-align:center}
+.datebox .d{font-size:15px;font-weight:700}
+.datebox .sub{font-size:11px;color:var(--t3);margin-top:1px}
+.navbtn{background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:10px;width:40px;height:40px;font-size:20px;cursor:pointer}
+.navbtn:active{transform:scale(.92)}
+.navbtn:disabled{opacity:.3}
+/* summary */
+.summary{display:flex;gap:8px;margin:14px 0}
+.sumbox{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sumbox .num{font-size:24px;font-weight:800}
+.sumbox .lbl{font-size:11px;color:var(--t3);margin-top:2px}
+.sumbox.hl{background:linear-gradient(135deg,#ff6900,#ff8c2e)}
+.sumbox.hl .num,.sumbox.hl .lbl{color:#1a1a1f}
+/* toolbar */
+.toolbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tbtn{flex:1;min-width:110px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:12px;padding:11px 8px;font-size:13px;font-weight:600;cursor:pointer}
+.tbtn:active{transform:scale(.97)}
+.tbtn.add{background:var(--acc);border-color:var(--acc);color:#1a1a1f;font-weight:800}
+/* add form */
+.addform{display:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px;gap:8px}
+.addform.show{display:block}
+.addform input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:11px 12px;font-size:15px;outline:none}
+.addform input:focus{border-color:var(--acc)}
+.unitrow{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.unit{flex:1;min-width:64px;text-align:center;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--t2);font-size:12px;cursor:pointer}
+.unit.sel{background:var(--acc);color:#1a1a1f;border-color:var(--acc);font-weight:700}
+.addbtns{display:flex;gap:8px;margin-top:10px}
+/* exercise list */
+.exlist{display:flex;flex-direction:column;gap:10px}
+.excard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;align-items:center;gap:12px}
+.exinfo{flex:1;min-width:0}
+.exinfo .nm{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exinfo .un{font-size:11px;color:var(--t3);margin-top:2px}
+.exinfo .un em{font-style:normal;color:var(--acc)}
+.stepper{display:flex;align-items:center;gap:4px}
+.step{width:52px;height:52px;border-radius:14px;border:none;font-size:26px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.step.plus{background:var(--acc);color:#1a1a1f}
+.step.plus:active{transform:scale(.9)}
+.step.minus{background:var(--bg);border:1px solid var(--line);color:var(--t2)}
+.step.minus:active{transform:scale(.9)}
+.count{width:46px;text-align:center;font-size:20px;font-weight:800}
+.count.small{font-size:16px}
+.delbtn{background:none;border:none;color:var(--t3);font-size:15px;padding:10px 4px;cursor:pointer;opacity:.7}
+.empty{text-align:center;color:var(--t3);padding:34px 10px;font-size:13px}
+/* history */
+.hist{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}
+.hist .hh{padding:12px 14px;font-size:14px;font-weight:700;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px}
+.histlist{max-height:260px;overflow-y:auto}
+.histitem{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.histitem:last-child{border-bottom:none}
+.histitem .dt{font-size:13px;font-weight:600}
+.histitem .dt small{display:block;font-weight:400;color:var(--t3);font-size:11px}
+.histitem .hd{flex:1;text-align:right;font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.histitem .tot{font-size:13px;font-weight:700;color:var(--acc);margin-left:6px}
+.histitem:active{background:var(--panel)}
+.foot{text-align:center;color:var(--t3);font-size:11px;margin-top:20px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.footlinks{display:flex;gap:10px;align-items:center}
+.linkbtn{background:none;border:none;color:var(--t3);font-size:11px;padding:4px 2px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.linkbtn:active{color:var(--t2)}
+.installpill{background:var(--acc);color:#1a1a1f;border:none;border-radius:999px;padding:9px 18px;font-size:12px;font-weight:800;cursor:pointer;display:none}
+.installpill.show{display:inline-block}
+.installpill:active{transform:scale(.96)}
+.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a2f38;color:var(--t1);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none}
+.toast.show{opacity:1}
+@media (display-mode: standalone){
+  .installpill{display:none !important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="toprow">
+      <div class="brand"><span class="dot"></span>每日锻炼记录<small>练完即记 · 加减当签到</small></div>
+      <div class="hdr-spacer"></div>
+      <button class="iconbtn" id="homeBtn" title="回到今天">⌂</button>
+    </div>
+    <div class="daterow">
+      <button class="navbtn" id="prevBtn">‹</button>
+      <div class="datebox">
+        <div class="d" id="dateShow">—</div>
+        <div class="sub" id="dateSub">今天</div>
+      </div>
+      <button class="navbtn" id="nextBtn">›</button>
+    </div>
+  </header>
+
+  <div class="summary">
+    <div class="sumbox"><div class="num" id="totalCount">0</div><div class="lbl">今日总组数</div></div>
+    <div class="sumbox"><div class="num" id="actCount">0</div><div class="lbl">已练动作</div></div>
+    <div class="sumbox hl"><div class="num" id="weekCount">0</div><div class="lbl">近 7 天累计</div></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tbtn" id="clearBtn">清空当日</button>
+    <button class="tbtn" id="copyBtn">复制昨日计划</button>
+    <button class="tbtn add" id="addBtn">＋ 添加动作</button>
+  </div>
+
+  <div class="addform" id="addForm">
+    <input id="newName" type="text" placeholder="动作名称，如：卷腹 / 跳绳" maxlength="12">
+    <div class="unitrow" id="unitRow">
+      <div class="unit" data-u="组">组</div>
+      <div class="unit" data-u="次">次</div>
+      <div class="unit" data-u="分钟">分钟</div>
+      <div class="unit" data-u="公里">公里</div>
+    </div>
+    <div class="addbtns">
+      <button class="tbtn" id="confirmAdd" style="flex:1">确认添加</button>
+      <button class="tbtn" id="cancelAdd" style="flex:1">取消</button>
+    </div>
+  </div>
+
+  <div class="exlist" id="exList"></div>
+
+  <div class="hist" id="histBlock">
+    <div class="hh">📅 历史记录</div>
+    <div class="histlist" id="histList"></div>
+  </div>
+
+  <div class="foot">
+    <button class="installpill" id="installBtn">⤓ 安装到桌面</button>
+    <div>数据保存在本机浏览器 · 断网可用</div>
+    <div class="footlinks">
+      <button class="linkbtn" id="exportBtn">导出备份</button>
+      <span>·</span>
+      <button class="linkbtn" id="importBtn">导入备份</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 数据层 ===== */
+const STORE_KEY = 'workout_tracker_v1';
+let store = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  const def = [
+    {id:'sq',name:'深蹲',unit:'组'},
+    {id:'wt',name:'卧推',unit:'组'},
+    {id:'yl',name:'硬拉',unit:'组'},
+    {id:'yts',name:'引体向上',unit:'组'},
+    {id:'pb',name:'平板支撑',unit:'分钟'},
+    {id:'pa',name:'跑步',unit:'公里'}
+  ];
+  return { exercises:def, days:{} };
+}
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
+
+/* ===== 日期工具 ===== */
+function todayStr(){
+  const d = new Date();
+  return fmtDate(d);
+}
+function fmtDate(d){
+  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${dd}`;
+}
+function addDays(str, n){
+  const d = new Date(str+'T00:00:00');
+  d.setDate(d.getDate()+n);
+  return fmtDate(d);
+}
+function dateLabel(str){
+  const t=new Date(str+'T00:00:00');
+  const wd=['日','一','二','三','四','五','六'][t.getDay()];
+  const m=Number(str.slice(5,7)),d=Number(str.slice(8,10));
+  return `${m}月${d}日 周${wd}`;
+}
+function getCount(exId, date){
+  return (store.days[date] && store.days[date][exId]) || 0;
+}
+function setCount(exId, date, val){
+  if(!store.days[date]) store.days[date] = {};
+  store.days[date][exId] = Math.max(0, val);
+  save();
+}
+
+/* ===== 应用状态 ===== */
+let currentDate = todayStr();
+let selectedUnit = '组';
+let toastTimer = null;
+
+/* ===== DOM ===== */
+const $ = id => document.getElementById(id);
+const exList = $('exList');
+
+function showToast(msg){
+  const t=$('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),1600);
+}
+
+/* ===== 渲染主列表 ===== */
+function renderList(){
+  const date = currentDate;
+  const d = new Date(date+'T00:00:00');
+  const today = fmtDate(new Date());
+  const diff = Math.round((d.getTime()-new Date(today+'T00:00:00').getTime())/86400000);
+  $('dateShow').textContent = dateLabel(date);
+  $('dateSub').textContent = diff===0 ? '今天' : (diff<0?`${-diff}天前`:`${diff}天后`);
+  $('nextBtn').disabled = diff>=0;
+
+  // summary
+  const dayData = store.days[date]||{};
+  let total=0, act=0;
+  store.exercises.forEach(ex=>{
+    const c = dayData[ex.id]||0;
+    if(c>0) act++;
+    total += c;
+  });
+  $('totalCount').textContent = total;
+  $('actCount').textContent = act;
+
+  // 近 7 天累计（含今天，向前 6 天）
+  let week=0;
+  for(let i=0;i<7;i++){
+    const dd = addDays(date, -i);
+    const ddData = store.days[dd]||{};
+    store.exercises.forEach(ex=>{ week += ddData[ex.id]||0; });
+  }
+  $('weekCount').textContent = week;
+
+  // list
+  exList.innerHTML='';
+  if(store.exercises.length===0){
+    exList.innerHTML='<div class="empty">还没有动作，点击「＋ 添加动作」开始记录</div>';
+  }
+  store.exercises.forEach(ex=>{
+    const c = dayData[ex.id]||0;
+    const isBig = c>=1000;
+    const card = document.createElement('div');
+    card.className='excard';
+    card.innerHTML = `
+      <div class="exinfo">
+        <div class="nm">${esc(ex.name)}</div>
+        <div class="un">单位：<em>${esc(ex.unit)}</em></div>
+      </div>
+      <div class="stepper">
+        <button class="step minus" data-id="${ex.id}" data-d="-1">−</button>
+        <div class="count ${isBig?'small':''}" id="cnt_${ex.id}">${c}</div>
+        <button class="step plus" data-id="${ex.id}" data-d="1">＋</button>
+      </div>
+      <button class="delbtn" data-id="${ex.id}" title="删除动作">✕</button>`;
+    exList.appendChild(card);
+  });
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+}
+
+/* ===== 交互：加减（事件委托） ===== */
+exList.addEventListener('click', e=>{
+  const plus = e.target.closest('.step.plus');
+  const minus = e.target.closest('.step.minus');
+  const del = e.target.closest('.delbtn');
+  if(plus){
+    const id=plus.dataset.id;
+    setCount(id, currentDate, getCount(id,currentDate)+1);
+    renderList();
+  } else if(minus){
+    const id=minus.dataset.id;
+    const cur=getCount(id,currentDate);
+    if(cur>0){ setCount(id,currentDate,cur-1); renderList(); }
+    else showToast('已经是 0 啦');
+  } else if(del){
+    if(confirm(`删除动作「${store.exercises.find(x=>x.id===del.dataset.id).name}」？\n(历史记录里它的计数一并删除)`)){
+      store.exercises = store.exercises.filter(x=>x.id!==del.dataset.id);
+      Object.keys(store.days).forEach(d=>{ delete store.days[d][del.dataset.id]; });
+      save(); renderList(); renderHist();
+    }
+  }
+});
+
+/* ===== 日期切换 ===== */
+$('prevBtn').addEventListener('click', ()=>{ currentDate=addDays(currentDate,-1); renderList(); renderHist(); });
+$('nextBtn').addEventListener('click', ()=>{ currentDate=addDays(currentDate,1); renderList(); renderHist(); });
+$('homeBtn').addEventListener('click', ()=>{ currentDate=todayStr(); renderList(); renderHist(); });
+
+/* ===== 清空当日 ===== */
+$('clearBtn').addEventListener('click', ()=>{
+  if(!confirm('确定清空当前日期('+dateLabel(currentDate)+')的所有计数？')){
+    return;
+  }
+  store.days[currentDate]={};
+  save(); renderList();
+  showToast('已清空当日');
+});
+
+/* ===== 复制昨日计划 ===== */
+$('copyBtn').addEventListener('click', ()=>{
+  const yes = addDays(currentDate,-1);
+  const src = store.days[yes]||{};
+  if(Object.keys(src).length===0){
+    showToast('昨日没有记录可复制');
+    return;
+  }
+  // 把昨日每个动作的计数并到今日
+  if(!store.days[currentDate]) store.days[currentDate]={};
+  Object.keys(src).forEach(id=>{
+    store.days[currentDate][id] = (store.days[currentDate][id]||0) + src[id];
+  });
+  save(); renderList();
+  showToast('已复制昨日计划并累加');
+});
+
+/* ===== 添加动作 ===== */
+const addForm = $('addForm');
+$('addBtn').addEventListener('click', ()=>{
+  const showing = addForm.classList.toggle('show');
+  if(showing) $('newName').focus();
+});
+$('cancelAdd').addEventListener('click', ()=>{ addForm.classList.remove('show'); $('newName').value=''; });
+$('unitRow').addEventListener('click', e=>{
+  const u=e.target.closest('.unit');
+  if(!u) return;
+  selectedUnit = u.dataset.u;
+  document.querySelectorAll('.unit').forEach(x=>x.classList.toggle('sel', x.dataset.u===selectedUnit));
+});
+$('confirmAdd').addEventListener('click', ()=>{
+  const name = $('newName').value.trim();
+  if(!name){ showToast('请输入动作名称'); return; }
+  if(store.exercises.some(x=>x.name===name)){ showToast('这个动作已存在'); return; }
+  store.exercises.push({id:'ex_'+Date.now(), name, unit:selectedUnit});
+  save(); renderList(); addForm.classList.remove('show'); $('newName').value='';
+  showToast(`已添加「${name}」`);
+});
+
+/* ===== 历史记录 ===== */
+function renderHist(){
+  const hist = $('histList');
+  const dates = Object.keys(store.days).sort().reverse().slice(0,20);
+  if(dates.length===0){
+    hist.innerHTML='<div class="empty" style="padding:18px">还没有任何记录</div>';
+    return;
+  }
+  hist.innerHTML='';
+  dates.forEach(d=>{
+    const dd=store.days[d];
+    let total=0, parts=[];
+    store.exercises.forEach(ex=>{
+      const c=dd[ex.id]||0;
+      if(c>0){ total+=c; parts.push(ex.name+':'+c); }
+    });
+    if(parts.length===0) parts.push('(空)');
+    const item=document.createElement('div');
+    item.className='histitem';
+    item.innerHTML=`
+      <div class="dt">${dateLabel(d)}<small>${d}</small></div>
+      <div class="hd">${esc(parts.slice(0,3).join(' · '))}</div>
+      <div class="tot">${total}</div>`;
+    item.addEventListener('click', ()=>{ currentDate=d; renderList(); renderHist(); window.scrollTo({top:0,behavior:'smooth'}); });
+    hist.appendChild(item);
+  });
+}
+
+/* ===== 备份：导出 / 导入 ===== */
+$('exportBtn').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(store,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '锻炼记录备份-' + todayStr() + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1500);
+  showToast('备份已导出');
+});
+
+$('importBtn').addEventListener('click', ()=> $('importFile').click());
+$('importFile').addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data || !Array.isArray(data.exercises) || typeof data.days !== 'object' || data.days === null){
+        throw new Error('bad format');
+      }
+      if(!confirm('导入会覆盖当前所有记录，确定吗？')){ e.target.value=''; return; }
+      store = { exercises: data.exercises, days: data.days };
+      save(); renderList(); renderHist();
+      showToast('备份已导入');
+    }catch(err){
+      showToast('文件格式不对，导入失败');
+    }
+    e.target.value='';
+  };
+  reader.readAsText(f);
+});
+
+/* ===== 安装到桌面 ===== */
+let deferredPrompt = null;
+const installBtn = $('installBtn');
+window.addEventListener('beforeinstallprompt', e=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.classList.add('show');
+});
+installBtn.addEventListener('click', async ()=>{
+  if(!deferredPrompt){ showToast('请用浏览器菜单里的「添加到主屏幕」'); return; }
+  deferredPrompt.prompt();
+  try{ await deferredPrompt.userChoice; }catch(err){}
+  deferredPrompt = null;
+  installBtn.classList.remove('show');
+});
+window.addEventListener('appinstalled', ()=>{
+  deferredPrompt = null;
+  installBtn.classList.remove('show');
+  showToast('已安装到桌面');
+});
+
+/* ===== Service Worker（离线可用） ===== */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+/* ===== 初始化 ===== */
+renderList();
+renderHist();
+</script>
+</body>
+</html>
