@@ -770,17 +770,11 @@ function renderCal(){
   $('calSum').textContent = active>0 ? `本月打卡 ${active} 天 · 累计 ${sum}` : '本月还没有记录';
   $('calNext').disabled = calMonth >= today.slice(0,7);
 }
-/* 动作列表是否还看得见：看得见就不跳转，避免点日历后页面突然上滑 */
-function listInView(){
-  const r = exList.getBoundingClientRect();
-  return r.bottom > 160 && r.top < window.innerHeight - 60;
-}
+/* 点日历只换日期，不改变滚动位置：留在日历和当日记录上看结果 */
 $('calGrid').addEventListener('click', e=>{
   const cell = e.target.closest('.calcell');
   if(!cell || !cell.dataset.date) return;
-  const keepScroll = listInView();
   setDate(cell.dataset.date, false);
-  if(!keepScroll) window.scrollTo({top:0, behavior:'smooth'});
 });
 
 /* ===== 当日记录（跟随日历/日期选择） ===== */
