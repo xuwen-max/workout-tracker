@@ -128,6 +128,7 @@ header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:bl
 .cal .cm{font-size:14px;font-weight:700;flex:1;text-align:center}
 .cal .cn{background:var(--bg);border:1px solid var(--line);color:var(--t2);border-radius:8px;width:28px;height:28px;font-size:15px;cursor:pointer;line-height:1}
 .cal .cn:active{transform:scale(.92)}
+.cal .cn:disabled{opacity:.28;cursor:default;transform:none}
 .cal .cs{font-size:11px;color:var(--t3);text-align:center;margin-top:8px}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .calwd{text-align:center;font-size:10px;color:var(--t3);padding:1px 0 3px}
@@ -142,6 +143,8 @@ html[data-theme="dark"] .calcell.lv4{color:#fff}
 html[data-theme="light"] .calcell.lv4{color:#1a1a1f}
 html[data-theme="light"] .calcell.lv2{color:#7a3200}
 .calcell.today{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.calcell.future{opacity:.35;cursor:default}
+.calcell.future.today{opacity:1}
 .calcell.sel{box-shadow:inset 0 0 0 2px var(--acc)}
 /* 历史 */
 .hist{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}
@@ -755,16 +758,24 @@ function renderCal(){
     let cls = 'calcell' + (lv?` lv${lv}`:'');
     if(ds===today) cls += ' today';
     if(ds===currentDate) cls += ' sel';
+    if(ds>today){ html += `<button class="${cls} future" disabled>${day}</button>`; continue; }
     html += `<button class="${cls}" data-date="${ds}">${day}</button>`;
   }
   $('calGrid').innerHTML = html;
   $('calSum').textContent = active>0 ? `本月打卡 ${active} 天 · 累计 ${sum}` : '本月还没有记录';
+  $('calNext').disabled = calMonth >= today.slice(0,7);
+}
+/* 动作列表是否还看得见：看得见就不跳转，避免点日历后页面突然上滑 */
+function listInView(){
+  const r = exList.getBoundingClientRect();
+  return r.bottom > 160 && r.top < window.innerHeight - 60;
 }
 $('calGrid').addEventListener('click', e=>{
   const cell = e.target.closest('.calcell');
   if(!cell || !cell.dataset.date) return;
+  const keepScroll = listInView();
   setDate(cell.dataset.date, false);
-  window.scrollTo({top:0, behavior:'smooth'});
+  if(!keepScroll) window.scrollTo({top:0, behavior:'smooth'});
 });
 
 /* ===== 历史记录 ===== */
@@ -791,8 +802,9 @@ function renderHist(){
       <div class="hd">${esc(parts.slice(0,3).join(' · '))}</div>
       <div class="tot">${total}</div>`;
     item.addEventListener('click', ()=>{
+      const keepScroll = listInView();
       setDate(d, true);
-      window.scrollTo({top:0,behavior:'smooth'});
+      if(!keepScroll) window.scrollTo({top:0,behavior:'smooth'});
     });
     hist.appendChild(item);
   });
