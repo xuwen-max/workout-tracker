@@ -1,5 +1,5 @@
 /* 每日锻炼记录 - 离线缓存 */
-const CACHE = 'workout-shell-v1';
+const CACHE = 'workout-shell-v3';
 const ASSETS = [
   './',
   './index.html',
