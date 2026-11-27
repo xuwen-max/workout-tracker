@@ -146,17 +146,21 @@ html[data-theme="light"] .calcell.lv2{color:#7a3200}
 .calcell.future{opacity:.35;cursor:default}
 .calcell.future.today{opacity:1}
 .calcell.sel{box-shadow:inset 0 0 0 2px var(--acc)}
-/* 历史 */
-.hist{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}
-.hist .hh{padding:12px 14px;font-size:14px;font-weight:700;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:7px}
-.histlist{max-height:260px;overflow-y:auto}
-.histitem{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
-.histitem:last-child{border-bottom:none}
-.histitem .dt{font-size:13px;font-weight:600}
-.histitem .dt small{display:block;font-weight:400;color:var(--t3);font-size:11px}
-.histitem .hd{flex:1;text-align:right;font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.histitem .tot{font-size:13px;font-weight:700;color:var(--acc);margin-left:6px}
-.histitem:active{background:var(--panel)}
+/* 当日记录 */
+.dayrec{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}
+.dayrec .hh{padding:12px 14px;font-size:14px;font-weight:700;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.dayrec .hh i{font-style:normal;font-size:12px;font-weight:600;color:var(--t2)}
+.drtag{font-size:10px;font-weight:700;color:var(--t3);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.drtag.on{color:var(--acc);border-color:rgba(255,105,0,.45);background:rgba(255,105,0,.10)}
+.drlist{max-height:300px;overflow-y:auto}
+.drrow{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.drrow:last-child{border-bottom:none}
+.drn{flex:1;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drh{font-size:10px;font-weight:700;color:#22c55e;border:1px solid rgba(34,197,94,.4);border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.drv{font-size:16px;font-weight:800;color:var(--acc);font-variant-numeric:tabular-nums}
+.drv i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--t3);margin-left:3px}
+.drfoot{padding:9px 14px;font-size:11px;color:var(--t3);border-top:1px solid var(--line);background:var(--panel)}
+.drempty{padding:22px 14px;text-align:center;font-size:12.5px;color:var(--t3)}
 /* footer */
 .foot{text-align:center;color:var(--t3);font-size:11px;margin-top:20px;display:flex;flex-direction:column;gap:8px;align-items:center}
 .footlinks{display:flex;gap:10px;align-items:center}
@@ -301,9 +305,10 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     <div class="cs" id="calSum"></div>
   </div>
 
-  <div class="hist">
-    <div class="hh">📅 历史记录</div>
-    <div class="histlist" id="histList"></div>
+  <div class="dayrec">
+    <div class="hh">📋 当日记录<i id="drDate">—</i><span class="drtag" id="drTag"></span></div>
+    <div class="drlist" id="drList"></div>
+    <div class="drfoot" id="drFoot"></div>
   </div>
 
   <div class="foot">
@@ -570,17 +575,17 @@ exList.addEventListener('click', e=>{
 
   if(restore){
     store.exercises = defaultExercises();
-    save(); renderList(); renderCal(); renderHist();
+    save(); renderList(); renderCal(); renderDay();
     showToast('已恢复 6 个默认动作');
   } else if(plus){
     const id = plus.dataset.id;
     setCount(id, currentDate, getCount(id,currentDate)+1);
-    renderList(); renderCal(); renderHist();
+    renderList(); renderCal(); renderDay();
     startRest();
   } else if(minus){
     const id = minus.dataset.id;
     const cur = getCount(id,currentDate);
-    if(cur>0){ setCount(id,currentDate,cur-1); renderList(); renderCal(); renderHist(); }
+    if(cur>0){ setCount(id,currentDate,cur-1); renderList(); renderCal(); renderDay(); }
     else showToast('已经是 0 啦');
   } else if(cnt){
     openCountEditor(cnt.dataset.count);
@@ -592,7 +597,7 @@ exList.addEventListener('click', e=>{
     if(confirm(`删除动作「${ex.name}」？\n(历史记录里它的计数一并删除)`)){
       store.exercises = store.exercises.filter(x=>x.id!==ex.id);
       Object.keys(store.days).forEach(d=>{ delete store.days[d][ex.id]; });
-      save(); renderList(); renderCal(); renderHist();
+      save(); renderList(); renderCal(); renderDay();
     }
   }
 });
@@ -611,7 +616,7 @@ function closeNumber(){ $('numModal').classList.remove('show'); numCb=null; }
 function openCountEditor(id){
   openNumber('修改数量', getCount(id,currentDate), v=>{
     setCount(id, currentDate, v);
-    renderList(); renderCal(); renderHist();
+    renderList(); renderCal(); renderDay();
   });
 }
 $('numCancel').addEventListener('click', closeNumber);
@@ -646,7 +651,7 @@ $('exOk').addEventListener('click', ()=>{
   ex.target = (isNaN(tg)||tg<0) ? 0 : Math.min(9999, tg);
   save();
   $('exModal').classList.remove('show'); editingExId=null;
-  renderList(); renderHist();
+  renderList(); renderDay();
   showToast('已保存');
 });
 $('exName').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('exTarget').focus(); } });
@@ -670,7 +675,7 @@ $('exTarget').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDef
 function setDate(d, syncCal){
   currentDate = d;
   if(syncCal) calMonth = d.slice(0,7);
-  renderList(); renderCal(); renderHist();
+  renderList(); renderCal(); renderDay();
 }
 $('prevBtn').addEventListener('click', ()=> setDate(addDays(currentDate,-1), true));
 $('nextBtn').addEventListener('click', ()=> setDate(addDays(currentDate,1), true));
@@ -680,7 +685,7 @@ $('homeBtn').addEventListener('click', ()=> setDate(todayStr(), true));
 $('clearBtn').addEventListener('click', ()=>{
   if(!confirm('确定清空 '+dateLabel(currentDate)+' 的所有计数？')) return;
   store.days[currentDate]={};
-  save(); renderList(); renderCal(); renderHist();
+  save(); renderList(); renderCal(); renderDay();
   showToast('已清空当日');
 });
 $('copyBtn').addEventListener('click', ()=>{
@@ -691,7 +696,7 @@ $('copyBtn').addEventListener('click', ()=>{
   Object.keys(src).forEach(id=>{
     store.days[currentDate][id] = (store.days[currentDate][id]||0) + src[id];
   });
-  save(); renderList(); renderCal(); renderHist();
+  save(); renderList(); renderCal(); renderDay();
   showToast('已复制昨日计划并累加');
 });
 
@@ -719,7 +724,7 @@ $('confirmAdd').addEventListener('click', ()=>{
     id:'ex_'+Date.now(), name, unit:selectedUnit,
     target:(isNaN(tg)||tg<0)?0:Math.min(9999,tg)
   });
-  save(); renderList(); renderCal(); renderHist();
+  save(); renderList(); renderCal(); renderDay();
   addForm.classList.remove('show'); $('newName').value=''; $('newTarget').value='';
   showToast(`已添加「${name}」`);
 });
@@ -778,36 +783,42 @@ $('calGrid').addEventListener('click', e=>{
   if(!keepScroll) window.scrollTo({top:0, behavior:'smooth'});
 });
 
-/* ===== 历史记录 ===== */
-function renderHist(){
-  const hist = $('histList');
-  const dates = Object.keys(store.days).filter(d=>dayTotal(d)>0).sort().reverse().slice(0,20);
-  if(dates.length===0){
-    hist.innerHTML='<div class="empty" style="padding:18px">还没有任何记录</div>';
-    return;
-  }
-  hist.innerHTML='';
-  dates.forEach(d=>{
-    const dd=store.days[d];
-    const parts=[];
-    let total=0;
-    store.exercises.forEach(ex=>{
-      const c=dd[ex.id]||0;
-      if(c>0){ total+=c; parts.push(ex.name+':'+c); }
-    });
-    const item=document.createElement('div');
-    item.className='histitem';
-    item.innerHTML=`
-      <div class="dt">${dateLabel(d)}<small>${d}</small></div>
-      <div class="hd">${esc(parts.slice(0,3).join(' · '))}</div>
-      <div class="tot">${total}</div>`;
-    item.addEventListener('click', ()=>{
-      const keepScroll = listInView();
-      setDate(d, true);
-      if(!keepScroll) window.scrollTo({top:0,behavior:'smooth'});
-    });
-    hist.appendChild(item);
+/* ===== 当日记录（跟随日历/日期选择） ===== */
+function renderDay(){
+  const d = currentDate;
+  const dd = store.days[d] || {};
+  const today = todayStr();
+  const diff = Math.round((new Date(d+'T00:00:00') - new Date(today+'T00:00:00'))/86400000);
+
+  $('drDate').textContent = dateLabel(d);
+  const tag = $('drTag');
+  tag.textContent = diff===0 ? '今天' : (diff===-1 ? '昨天' : (diff<0 ? `${-diff}天前` : ''));
+  tag.className = 'drtag' + (diff===0 ? ' on' : '');
+
+  const rows = [];
+  let done = 0, total = 0, hit = 0;
+  store.exercises.forEach(ex=>{
+    const c = dd[ex.id] || 0;
+    if(c > 0){
+      done++;
+      total += c;
+      const ok = ex.target > 0 && c >= ex.target;
+      if(ok) hit++;
+      rows.push(`<div class="drrow">
+        <span class="drn">${esc(ex.name)}${ok?' <b class="drh">达标</b>':''}</span>
+        <span class="drv">${c}<i>${esc(ex.unit)}</i></span>
+      </div>`);
+    }
   });
+
+  $('drList').innerHTML = rows.length
+    ? rows.join('')
+    : `<div class="drempty">${diff===0 ? '今天还没有记录，点上面的 ＋ 开始' : '这天没有记录'}</div>`;
+
+  const withTarget = store.exercises.filter(x=>x.target>0).length;
+  $('drFoot').innerHTML = done
+    ? `${done} 个动作有记录 · 合计 ${total}${withTarget?` · 达标 ${hit}/${withTarget}`:''}`
+    : '';
 }
 
 /* ===== 组间休息计时 ===== */
@@ -991,7 +1002,7 @@ $('importFile').addEventListener('change', e=>{
       }
       if(!confirm('导入会覆盖当前所有记录，确定吗？')){ e.target.value=''; return; }
       store = normalize({exercises:data.exercises, days:data.days, settings:data.settings||store.settings});
-      save(); renderList(); renderCal(); renderHist(); syncSettings();
+      save(); renderList(); renderCal(); renderDay(); syncSettings();
       showToast('备份已导入');
     }catch(err){
       showToast('文件格式不对，导入失败');
@@ -1054,7 +1065,7 @@ if('serviceWorker' in navigator){
 /* ===== 初始化 ===== */
 renderList();
 renderCal();
-renderHist();
+renderDay();
 syncSettings();
 scheduleRemind();
 setTimeout(catchUpRemind, 1200);
