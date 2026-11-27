@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>每日锻炼记录</title>
 <meta name="theme-color" content="#0e1013" id="themeColor">
 <meta name="color-scheme" content="dark light">
@@ -49,6 +49,7 @@ body{
   transition:background-color .25s ease,color .25s ease;
 }
 .app{max-width:520px;margin:0 auto;padding:0 14px}
+body.resting{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 /* header */
 header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:blur(10px);padding:calc(14px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line);transition:background-color .25s ease}
 .toprow{display:flex;align-items:center;gap:8px}
@@ -114,10 +115,10 @@ header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:bl
 .step.plus:active{transform:scale(.9)}
 .step.minus{background:var(--bg);border:1px solid var(--line);color:var(--t2)}
 .step.minus:active{transform:scale(.9)}
-.count{width:46px;text-align:center;font-size:20px;font-weight:800;cursor:pointer;border-radius:8px}
+.count{width:46px;height:52px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;font-weight:800;cursor:pointer;border-radius:10px}
 .count:active{transform:scale(.94);background:var(--bg)}
 .count.small{font-size:16px}
-.delbtn{background:none;border:none;color:var(--t3);font-size:15px;padding:10px 4px;cursor:pointer;opacity:.7}
+.delbtn{background:none;border:none;color:var(--t3);font-size:16px;padding:10px 4px;cursor:pointer;opacity:.9}
 .empty{text-align:center;color:var(--t3);padding:34px 10px;font-size:13px}
 .restorebtn{margin-top:14px;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:10px 16px;font-size:13px;font-family:inherit;cursor:pointer}
 .restorebtn:active{transform:scale(.97)}
@@ -162,22 +163,30 @@ html[data-theme="light"] .calcell.lv2{color:#7a3200}
 .installpill.show{display:inline-block}
 .installpill:active{transform:scale(.96)}
 /* 休息计时条 */
-.restbar{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:9px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 26px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:55}
-.restbar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.restbar .rt{font-size:12px;color:var(--t3);white-space:nowrap}
-.restbar .rv{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;min-width:62px;text-align:center}
-.restbar button{background:var(--bg);border:1px solid var(--line);color:var(--t1);border-radius:9px;padding:8px 10px;font-size:12px;cursor:pointer;font-family:inherit}
-.restbar button.pri{background:var(--acc);border-color:var(--acc);color:#1a1a1f;font-weight:700}
+.restbar{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--panel);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;box-shadow:0 -10px 30px rgba(0,0,0,.20);opacity:0;transform:translateY(20px);pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:56;overflow:hidden}
+.restbar.show{opacity:1;transform:none;pointer-events:auto}
+.restbar .rinfo{flex:1;min-width:0}
+.restbar .rlabel{font-size:10.5px;color:var(--t3);letter-spacing:.04em;margin-bottom:1px}
+.restbar .rv{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--acc);line-height:1.1}
+.restbar .rbtn{flex:none;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:11px;padding:10px 13px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;font-family:inherit;line-height:1}
+.restbar .rbtn:active{transform:scale(.95)}
+.restbar .rbtn.ghost{background:transparent;color:var(--t2)}
+.restbar .rprog{position:absolute;left:0;right:0;top:0;height:3px;background:var(--line)}
+.restbar .rprog i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left center}
 /* toast */
-.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-fg);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s;z-index:80;pointer-events:none;max-width:88vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-fg);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s,bottom .2s;z-index:80;pointer-events:none;max-width:88vw;text-align:center}
 .toast.show{opacity:1}
+body.resting .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 /* 弹层 */
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:70;align-items:center;justify-content:center;padding:24px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:70;align-items:center;justify-content:center;padding:24px;overflow-y:auto}
 .modal.show{display:flex}
-.mbox{width:100%;max-width:320px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
-.mtitle{font-size:15px;font-weight:800;margin-bottom:12px}
+.modal.kb{align-items:flex-start;padding-top:calc(12px + env(safe-area-inset-top))}
+.mbox{width:100%;max-width:320px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-height:calc(100dvh - 48px);overflow-y:auto}
+.mtitle{font-size:15px;font-weight:800;margin-bottom:4px}
 .mbox input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:11px 12px;font-size:17px;outline:none;font-family:inherit}
 .mbox input:focus{border-color:var(--acc)}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .mfl{font-size:11px;color:var(--t3);margin:12px 0 5px}
 .mbtns{display:flex;gap:8px;margin-top:16px}
 .mbtns button{flex:1;border-radius:10px;padding:11px;font-size:14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--t1);font-family:inherit}
@@ -185,7 +194,7 @@ html[data-theme="light"] .calcell.lv2{color:#7a3200}
 /* 设置面板 */
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:65;align-items:flex-end}
 .sheet.show{display:flex}
-.sheetbox{width:100%;max-width:520px;margin:0 auto;background:var(--panel);border-radius:20px 20px 0 0;padding:14px 18px calc(22px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-height:86vh;overflow-y:auto}
+.sheetbox{width:100%;max-width:520px;margin:0 auto;background:var(--panel);border-radius:20px 20px 0 0;padding:14px 18px calc(22px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-height:86vh;max-height:86dvh;overflow-y:auto}
 .shh{display:flex;align-items:center;font-size:15px;font-weight:800;margin-bottom:4px}
 .shh button{margin-left:auto;background:none;border:none;color:var(--t3);font-size:17px;cursor:pointer;padding:4px}
 .srow{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
@@ -245,7 +254,7 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
   </header>
 
   <div class="summary">
-    <div class="sumbox"><div class="num" id="totalCount">0</div><div class="lbl">今日总组数</div></div>
+    <div class="sumbox"><div class="num" id="totalCount">0</div><div class="lbl">今日总计</div></div>
     <div class="sumbox"><div class="num" id="actCount">0</div><div class="lbl">已练动作</div></div>
     <div class="sumbox hl"><div class="num" id="weekCount">0</div><div class="lbl">近 7 天累计</div></div>
   </div>
@@ -307,10 +316,13 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
 </div>
 
 <div class="restbar" id="restBar">
-  <span class="rt">组间休息</span>
-  <span class="rv" id="restTime">01:30</span>
-  <button id="restAdd">+30s</button>
-  <button class="pri" id="restSkip">跳过</button>
+  <div class="rinfo">
+    <div class="rlabel">组间休息</div>
+    <div class="rv" id="restTime">01:30</div>
+  </div>
+  <button class="rbtn" id="restAdd">+30s</button>
+  <button class="rbtn ghost" id="restSkip">跳过</button>
+  <div class="rprog"><i id="restFill"></i></div>
 </div>
 
 <div class="modal" id="numModal">
@@ -634,6 +646,22 @@ $('exOk').addEventListener('click', ()=>{
   renderList(); renderHist();
   showToast('已保存');
 });
+$('exName').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('exTarget').focus(); } });
+$('exTarget').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('exOk').click(); } });
+
+/* 键盘弹出时把弹层顶到上方，避免遮住输入框（interactive-widget 之外的兜底） */
+(function watchKeyboard(){
+  const vv = window.visualViewport;
+  if(!vv) return;
+  const upd = ()=>{
+    const hidden = Math.max(0, document.documentElement.clientHeight - vv.height);
+    document.querySelectorAll('.modal.show').forEach(m=> m.classList.toggle('kb', hidden > 120));
+  };
+  vv.addEventListener('resize', upd);
+  vv.addEventListener('scroll', upd);
+  document.addEventListener('focusin', ()=> setTimeout(upd, 260));
+  document.addEventListener('focusout', ()=> setTimeout(upd, 260));
+})();
 
 /* ===== 日期切换 ===== */
 function setDate(d, syncCal){
@@ -771,34 +799,40 @@ function renderHist(){
 }
 
 /* ===== 组间休息计时 ===== */
-let restTimer = null, restEndAt = 0;
+let restTimer = null, restEndAt = 0, restTotal = 0;
 function startRest(){
   const cfg = store.settings.rest;
   if(!cfg.enabled) return;
-  restEndAt = Date.now() + cfg.seconds*1000;
+  restTotal = cfg.seconds*1000;
+  restEndAt = Date.now() + restTotal;
+  document.body.classList.add('resting');
   $('restBar').classList.add('show');
   tickRest();
   clearInterval(restTimer);
-  restTimer = setInterval(tickRest, 250);
+  restTimer = setInterval(tickRest, 200);
+}
+function stopRest(){
+  clearInterval(restTimer); restTimer = null;
+  $('restBar').classList.remove('show');
+  document.body.classList.remove('resting');
 }
 function tickRest(){
   const left = Math.max(0, restEndAt - Date.now());
   const s = Math.ceil(left/1000);
   $('restTime').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  const pct = restTotal>0 ? Math.max(0, Math.min(1, left/restTotal)) : 0;
+  $('restFill').style.transform = 'scaleX(' + pct + ')';
   if(left<=0){
-    clearInterval(restTimer); restTimer=null;
-    $('restBar').classList.remove('show');
+    stopRest();
     vibrate([220,90,220]);
     showToast('休息结束，下一组');
   }
 }
-$('restSkip').addEventListener('click', ()=>{
-  clearInterval(restTimer); restTimer=null;
-  $('restBar').classList.remove('show');
-});
+$('restSkip').addEventListener('click', stopRest);
 $('restAdd').addEventListener('click', ()=>{
   if(!restTimer) return;
   restEndAt += 30000;
+  restTotal += 30000;
   tickRest();
 });
 
@@ -820,7 +854,7 @@ function syncSettings(){
 }
 $('restSwitch').addEventListener('change', e=>{
   store.settings.rest.enabled = e.target.checked; save();
-  if(!e.target.checked){ clearInterval(restTimer); restTimer=null; $('restBar').classList.remove('show'); }
+  if(!e.target.checked){ stopRest(); }
 });
 $('restChips').addEventListener('click', e=>{
   const b = e.target.closest('button[data-s]');
