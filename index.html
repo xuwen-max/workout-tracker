@@ -72,6 +72,7 @@ header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:bl
 .summary{display:flex;gap:8px;margin:14px 0}
 .sumbox{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
 .sumbox .num{font-size:24px;font-weight:800}
+.sumbox .num.small{font-size:19px}
 .sumbox .lbl{font-size:11px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sumbox.hl{background:linear-gradient(135deg,#ff6900,#ff8c2e)}
 .sumbox.hl .num,.sumbox.hl .lbl{color:#1a1a1f}
@@ -261,13 +262,13 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
   </header>
 
   <div class="summary">
-    <div class="sumbox"><div class="num" id="totalCount">0</div><div class="lbl">今日总计</div></div>
-    <div class="sumbox"><div class="num" id="actCount">0</div><div class="lbl">已练动作</div></div>
-    <div class="sumbox hl"><div class="num" id="weekCount">0</div><div class="lbl">近 7 天累计</div></div>
+    <div class="sumbox"><div class="num" id="totalCount">0</div><div class="lbl">今日动作</div></div>
+    <div class="sumbox"><div class="num" id="actCount">0</div><div class="lbl">今日达标</div></div>
+    <div class="sumbox hl"><div class="num" id="weekCount">0</div><div class="lbl">近 7 天打卡</div></div>
   </div>
 
   <div class="goalbar" id="goalBar">
-    <div class="gl"><span>今日目标进度</span><span><b id="goalText">0/0</b> 项达标 · <b id="goalPct">0%</b></span></div>
+    <div class="gl"><span>今日目标进度</span><span><b id="goalPct">0%</b></span></div>
     <div class="gtrack"><i id="goalFill"></i></div>
   </div>
 
@@ -466,6 +467,15 @@ function dayTotal(date){
   const d = store.days[date] || {};
   return store.exercises.reduce((s,e)=> s + (d[e.id]||0), 0);
 }
+/* 当日目标完成度 0..1：只算设了目标的动作，各自按 min(实际, 目标) 计 */
+function dayCompletion(date){
+  const d = store.days[date] || {};
+  let done = 0, need = 0;
+  store.exercises.forEach(e=>{
+    if(e.target>0){ need += e.target; done += Math.min(d[e.id]||0, e.target); }
+  });
+  return need>0 ? done/need : 0;
+}
 
 /* ===== 状态 ===== */
 let currentDate = todayStr();
@@ -501,11 +511,10 @@ function renderList(){
   $('nextBtn').disabled = diff>=0;
 
   const dayData = store.days[date]||{};
-  let total=0, act=0, reached=0, withTarget=0, doneSum=0, targetSum=0;
+  let act=0, reached=0, withTarget=0, doneSum=0, targetSum=0;
   store.exercises.forEach(ex=>{
     const c = dayData[ex.id]||0;
     if(c>0) act++;
-    total += c;
     if(ex.target>0){
       withTarget++;
       targetSum += ex.target;
@@ -513,22 +522,23 @@ function renderList(){
       if(c>=ex.target) reached++;
     }
   });
-  $('totalCount').textContent = total;
-  $('actCount').textContent = act;
+  // 只报“个数”，不把组/公里/分钟相加
+  $('totalCount').textContent = act;
+  const hitEl = $('actCount');
+  hitEl.textContent = withTarget>0 ? (reached + '/' + withTarget) : '—';
+  hitEl.classList.toggle('small', withTarget>0);
 
-  let week=0;
+  let weekDays=0;
   for(let i=0;i<7;i++){
-    const dd = addDays(date, -i);
-    week += dayTotal(dd);
+    if(dayTotal(addDays(date, -i))>0) weekDays++;
   }
-  $('weekCount').textContent = week;
+  $('weekCount').textContent = weekDays;
 
   // 总体目标进度
   const gb = $('goalBar');
   if(withTarget>0){
     gb.classList.add('show');
     const pct = Math.round(doneSum/targetSum*100);
-    $('goalText').textContent = reached + '/' + withTarget;
     $('goalPct').textContent = pct + '%';
     $('goalFill').style.width = pct + '%';
   }else{
@@ -646,6 +656,7 @@ $('exOk').addEventListener('click', ()=>{
   if(!ex) return;
   const nm = $('exName').value.trim();
   if(!nm){ showToast('名称不能为空'); return; }
+  if(store.exercises.some(x=>x.id!==ex.id && x.name===nm)){ showToast('已经有同名动作了'); return; }
   const tg = parseInt($('exTarget').value, 10);
   ex.name = nm;
   ex.target = (isNaN(tg)||tg<0) ? 0 : Math.min(9999, tg);
@@ -691,13 +702,21 @@ $('clearBtn').addEventListener('click', ()=>{
 $('copyBtn').addEventListener('click', ()=>{
   const yes = addDays(currentDate,-1);
   const src = store.days[yes]||{};
-  if(Object.keys(src).length===0){ showToast('昨日没有记录可复制'); return; }
-  if(!store.days[currentDate]) store.days[currentDate]={};
-  Object.keys(src).forEach(id=>{
-    store.days[currentDate][id] = (store.days[currentDate][id]||0) + src[id];
-  });
+  const srcIds = Object.keys(src).filter(k=>src[k]>0);
+  if(srcIds.length===0){ showToast('昨日没有记录可复制'); return; }
+  const cur = store.days[currentDate]||{};
+  const curIds = Object.keys(cur).filter(k=>cur[k]>0);
+  // 今天已经和昨天一模一样，就别重复“复制”了
+  if(curIds.length===srcIds.length && srcIds.every(k=>(cur[k]||0)===src[k])){
+    showToast('今天已经是昨天的数据了');
+    return;
+  }
+  if(curIds.length>0 && !confirm('会用昨天的记录覆盖今天已有的数据，确定吗？')) return;
+  // 覆盖而不是累加：反复点结果不变
+  store.days[currentDate] = {};
+  srcIds.forEach(k=>{ store.days[currentDate][k] = src[k]; });
   save(); renderList(); renderCal(); renderDay();
-  showToast('已复制昨日计划并累加');
+  showToast('已按昨日记录覆盖今日');
 });
 
 /* ===== 添加动作 ===== */
@@ -739,27 +758,34 @@ function shiftMonth(n){
   renderCal();
 }
 function renderCal(){
+  const today = todayStr();
+  const latest = today.slice(0,7);
+  const recDates = Object.keys(store.days).filter(k=>dayTotal(k)>0).sort();
+  const earliest = (recDates[0] || today).slice(0,7);
+  if(calMonth < earliest) calMonth = earliest;
+  if(calMonth > latest) calMonth = latest;
   const [y,m] = calMonth.split('-').map(Number);
   const first = new Date(y, m-1, 1);
   const offset = (first.getDay()+6)%7;   // 周一为第一列
   const days = new Date(y, m, 0).getDate();
-  const totals = {};
-  let max = 1, sum = 0, active = 0;
+  const hasTargets = store.exercises.some(e=>e.target>0);
+  const pcts = {};
+  let active = 0, pctSum = 0;
   for(let day=1; day<=days; day++){
     const ds = `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-    const t = dayTotal(ds);
-    totals[day] = t;
-    if(t>0){ active++; sum += t; if(t>max) max = t; }
+    // 有目标时按“当日完成度”上色，不同单位才可比；全都没设目标时退化为“有没有记录”
+    const p = hasTargets ? dayCompletion(ds) : (dayTotal(ds)>0 ? 1 : 0);
+    pcts[day] = p;
+    if(p>0){ active++; pctSum += p; }
   }
   $('calMonth').textContent = `${y}年${m}月`;
   const wd = ['一','二','三','四','五','六','日'].map(x=>`<div class="calwd">${x}</div>`).join('');
   let html = wd;
   for(let i=0;i<offset;i++) html += '<div class="calcell empty"></div>';
-  const today = todayStr();
   for(let day=1; day<=days; day++){
     const ds = `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-    const t = totals[day];
-    const lv = t===0 ? 0 : Math.min(4, Math.max(1, Math.ceil(t/max*4)));
+    const p = pcts[day];
+    const lv = p<=0 ? 0 : (p<=0.25 ? 1 : p<=0.5 ? 2 : p<=0.75 ? 3 : 4);
     let cls = 'calcell' + (lv?` lv${lv}`:'');
     if(ds===today) cls += ' today';
     if(ds===currentDate) cls += ' sel';
@@ -767,8 +793,14 @@ function renderCal(){
     html += `<button class="${cls}" data-date="${ds}">${day}</button>`;
   }
   $('calGrid').innerHTML = html;
-  $('calSum').textContent = active>0 ? `本月打卡 ${active} 天 · 累计 ${sum}` : '本月还没有记录';
-  $('calNext').disabled = calMonth >= today.slice(0,7);
+  const avg = active>0 ? Math.round(pctSum/active*100) : 0;
+  $('calSum').textContent = active>0
+    ? (hasTargets ? `本月打卡 ${active} 天 · 平均完成 ${avg}%` : `本月打卡 ${active} 天`)
+    : '本月还没有记录';
+
+  // 月份边界：最早有记录的月份 ~ 今天所在月
+  $('calPrev').disabled = calMonth <= earliest;
+  $('calNext').disabled = calMonth >= latest;
 }
 /* 点日历只换日期，不改变滚动位置：留在日历和当日记录上看结果 */
 $('calGrid').addEventListener('click', e=>{
@@ -790,12 +822,11 @@ function renderDay(){
   tag.className = 'drtag' + (diff===0 ? ' on' : '');
 
   const rows = [];
-  let done = 0, total = 0, hit = 0;
+  let done = 0, hit = 0;
   store.exercises.forEach(ex=>{
     const c = dd[ex.id] || 0;
     if(c > 0){
       done++;
-      total += c;
       const ok = ex.target > 0 && c >= ex.target;
       if(ok) hit++;
       rows.push(`<div class="drrow">
@@ -811,7 +842,7 @@ function renderDay(){
 
   const withTarget = store.exercises.filter(x=>x.target>0).length;
   $('drFoot').innerHTML = done
-    ? `${done} 个动作有记录 · 合计 ${total}${withTarget?` · 达标 ${hit}/${withTarget}`:''}`
+    ? `${done} 个动作有记录${withTarget?` · 达标 ${hit}/${withTarget}`:''}`
     : '';
 }
 
