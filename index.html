@@ -119,6 +119,8 @@ header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:bl
 .count.small{font-size:16px}
 .delbtn{background:none;border:none;color:var(--t3);font-size:15px;padding:10px 4px;cursor:pointer;opacity:.7}
 .empty{text-align:center;color:var(--t3);padding:34px 10px;font-size:13px}
+.restorebtn{margin-top:14px;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:10px 16px;font-size:13px;font-family:inherit;cursor:pointer}
+.restorebtn:active{transform:scale(.97)}
 /* 日历 */
 .cal{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px;padding:12px 12px 14px}
 .cal .ch{display:flex;align-items:center;gap:6px;margin-bottom:10px}
@@ -387,7 +389,8 @@ function defaultExercises(){
 }
 function normalize(s){
   if(!s || typeof s !== 'object') s = {};
-  if(!Array.isArray(s.exercises) || s.exercises.length === 0){
+  // 只有数据损坏（不是数组）才回填默认动作；用户主动删空时就保持空，由空状态里的按钮手动恢复
+  if(!Array.isArray(s.exercises)){
     s.exercises = defaultExercises();
   }
   const defTarget = {};
@@ -515,7 +518,7 @@ function renderList(){
   // 动作卡片
   exList.innerHTML='';
   if(store.exercises.length===0){
-    exList.innerHTML='<div class="empty">还没有动作，点击「＋ 添加动作」开始记录</div>';
+    exList.innerHTML='<div class="empty">还没有动作<br><button class="restorebtn" id="restoreBtn">恢复 6 个默认动作</button></div>';
   }
   store.exercises.forEach(ex=>{
     const c = dayData[ex.id]||0;
@@ -543,13 +546,18 @@ function renderList(){
 
 /* ===== 交互：加减 / 直接输入 / 删除 / 编辑 ===== */
 exList.addEventListener('click', e=>{
+  const restore = e.target.closest('#restoreBtn');
   const plus = e.target.closest('.step.plus');
   const minus = e.target.closest('.step.minus');
   const del = e.target.closest('.delbtn');
   const cnt = e.target.closest('.count');
   const info = e.target.closest('.exinfo');
 
-  if(plus){
+  if(restore){
+    store.exercises = defaultExercises();
+    save(); renderList(); renderCal(); renderHist();
+    showToast('已恢复 6 个默认动作');
+  } else if(plus){
     const id = plus.dataset.id;
     setCount(id, currentDate, getCount(id,currentDate)+1);
     renderList(); renderCal(); renderHist();

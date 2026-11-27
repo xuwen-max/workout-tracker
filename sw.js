@@ -1,5 +1,5 @@
-/* 每日锻炼记录 - 离线缓存 */
-const CACHE = 'workout-shell-v3';
+﻿/* 姣忔棩閿荤偧璁板綍 - 绂荤嚎缂撳瓨 */
+const CACHE = 'workout-shell-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', event => {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
 
-  // 页面导航：先走网络拿新版，断网时回退到缓存的首页
+  // 椤甸潰瀵艰埅锛氬厛璧扮綉缁滄嬁鏂扮増锛屾柇缃戞椂鍥為€€鍒扮紦瀛樼殑棣栭〉
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -48,7 +48,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 静态资源：缓存优先
+  // 闈欐€佽祫婧愶細缂撳瓨浼樺厛
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req))
   );
