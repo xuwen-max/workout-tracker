@@ -1,5 +1,5 @@
 ﻿/* 姣忔棩閿荤偧璁板綍 - 绂荤嚎缂撳瓨 */
-const CACHE = 'workout-shell-v17';
+const CACHE = 'workout-shell-v18';
 const ASSETS = [
   './',
   './index.html',

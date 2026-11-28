@@ -49,7 +49,7 @@ body{
   transition:background-color .25s ease,color .25s ease;
 }
 .app{max-width:520px;margin:0 auto;padding:0 14px}
-body.resting{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+
 /* header */
 header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:blur(10px);padding:calc(14px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line);transition:background-color .25s ease}
 .toprow{display:flex;align-items:center;gap:8px}
@@ -211,22 +211,20 @@ html[data-theme="light"] .calcell.lv2{color:#7a3200}
 .installpill{background:var(--acc);color:#1a1a1f;border:none;border-radius:999px;padding:9px 18px;font-size:12px;font-weight:800;cursor:pointer;display:none;font-family:inherit}
 .installpill.show{display:inline-block}
 .installpill:active{transform:scale(.96)}
-/* 休息计时条 */
-.restbar{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--panel);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;box-shadow:0 -10px 30px rgba(0,0,0,.20);opacity:0;transform:translateY(20px);pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:56;overflow:hidden}
-.restbar.show{opacity:1;transform:none;pointer-events:auto}
-.restbar .rinfo{flex:1;min-width:0}
-.restbar .rlabel{font-size:10.5px;color:var(--t3);letter-spacing:.04em;margin-bottom:1px}
-.restbar .rv{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--acc);line-height:1.1}
-.restbar .rbtn{flex:none;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:11px;padding:10px 13px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;font-family:inherit;line-height:1}
-.restbar .rbtn:active{transform:scale(.95)}
-.restbar .rbtn:disabled{opacity:.32;cursor:default;transform:none}
-.restbar .rbtn.ghost{background:transparent;color:var(--t2)}
-.restbar .rprog{position:absolute;left:0;right:0;top:0;height:3px;background:var(--line)}
-.restbar .rprog i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left center}
+/* 休息计时：居中大圆环 */
+.modal.restmodal{z-index:200;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.restbox{max-width:300px;padding:22px 20px 18px;text-align:center;border-radius:24px}
+.ring{position:relative;width:206px;height:206px;margin:2px auto 16px;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p,100)*1%), var(--line) 0);display:flex;align-items:center;justify-content:center}
+.ringin{width:172px;height:172px;border-radius:50%;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.rtime{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1;color:var(--t1)}
+.rlab{font-size:11px;color:var(--t3);letter-spacing:.14em}
+.restbox .mbtns{margin-top:16px}
+.restbox .mbtns button{padding:13px;font-size:14px}
+.restbox .mbtns button:disabled{opacity:.35;cursor:default}
+.rnote{margin-top:11px;font-size:10.5px;color:var(--t3)}
 /* toast */
 .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-fg);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .25s,bottom .2s;z-index:80;pointer-events:none;max-width:88vw;text-align:center}
 .toast.show{opacity:1}
-body.resting .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 /* 弹层打开时锁住背后页面，避免边填表边被滑动 */
 body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 /* 弹层 */
@@ -369,14 +367,20 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
   </div>
 </div>
 
-<div class="restbar" id="restBar">
-  <div class="rinfo">
-    <div class="rlabel">组间休息</div>
-    <div class="rv" id="restTime">01:30</div>
+<div class="modal restmodal" id="restModal">
+  <div class="mbox restbox">
+    <div class="ring" id="restRing" style="--p:100">
+      <div class="ringin">
+        <div class="rtime" id="restTime">01:30</div>
+        <div class="rlab">组间休息</div>
+      </div>
+    </div>
+    <div class="mbtns">
+      <button id="restSkip">跳过</button>
+      <button class="primary" id="restAdd">+30 秒</button>
+    </div>
+    <div class="rnote" id="restNote">休息中 · 结束后自动继续</div>
   </div>
-  <button class="rbtn" id="restAdd">+30s</button>
-  <button class="rbtn ghost" id="restSkip">跳过</button>
-  <div class="rprog"><i id="restFill"></i></div>
 </div>
 
 <div class="modal" id="numModal">
@@ -1060,8 +1064,8 @@ function startRest(){
   restTotal = Math.min(REST_MAX, (store.settings.rest.seconds || 90) * 1000);
   restEndAt = Date.now() + restTotal;
   restRunning = true;
-  document.body.classList.add('resting');
-  $('restBar').classList.add('show');
+  
+  $('restModal').classList.add('show');
   updateRestAdd();
   startKeepAlive();
   tickRest();
@@ -1070,8 +1074,8 @@ function startRest(){
 }
 function stopRest(){
   clearInterval(restTimer); restTimer = null; restRunning = false;
-  $('restBar').classList.remove('show');
-  document.body.classList.remove('resting');
+  $('restModal').classList.remove('show');
+  
   stopKeepAlive();
 }
 function finishRest(){
@@ -1087,7 +1091,7 @@ function tickRest(){
   const s = Math.ceil(left/1000);
   $('restTime').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
   const pct = restTotal>0 ? Math.max(0, Math.min(1, left/restTotal)) : 0;
-  $('restFill').style.transform = 'scaleX(' + pct + ')';
+  $('restRing').style.setProperty('--p', (pct*100).toFixed(2));
   if(left<=0) finishRest();
 }
 $('restSkip').addEventListener('click', stopRest);
@@ -1386,7 +1390,7 @@ $('sysModal').addEventListener('click', e=>{ if(e.target.id === 'sysModal') $('s
 
 /* ===== 弹层打开时锁住背景 ===== */
 (function lockBackground(){
-  const ids = ['numModal','exModal','addModal','sheet','sysModal'];
+  const ids = ['numModal','exModal','addModal','sheet','sysModal','restModal'];
   let lockedY = 0;
   const anyOpen = ()=> ids.some(id=>{
     const el = document.getElementById(id);
