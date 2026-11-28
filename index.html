@@ -295,6 +295,11 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
 .sysrow .sp{font-size:9.5px;padding:1px 5px;margin:0;white-space:nowrap}
 .sysrow .sg{flex:none;width:56px;text-align:right;margin-left:auto;font-size:11.5px}
 .sysbase{margin:12px 0 2px;font-size:11px;color:var(--t3);line-height:1.5}
+
+.hiditem{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
+.hiditem .hidchip{border:none;background:transparent;border-radius:0;padding:6px 12px;font-size:12px}
+.hiditem .hiddel{border:none;border-left:1px solid var(--line);background:transparent;color:#e5484d;padding:6px 10px;font-size:11.5px;cursor:pointer;font-family:inherit}
+.hiditem .hiddel:active{background:rgba(229,72,77,.12)}
 </style>
 </head>
 <body>
@@ -477,11 +482,6 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
       <div class="slh" id="sysLogK">今 日 结 算</div>
       <div id="sysLogList"></div>
     </div>
-    <div class="sysnote">
-      1.00 = 正常成年男性平均水平，0.75 = 亚健康起点，1.75 = 普通人长期训练的天花板。<br>
-      某个部位当天练满自己的目标，才按当天完成度给一次增量；越接近天花板增速越慢，所以练几天不会飙过 1.00。<br>
-      部位值按历史记录逐日推算，不额外存储；没练的日子不涨也不掉。
-    </div>
     <div class="mbtns"><button id="sysClose" class="primary">关闭</button></div>
   </div>
 </div>
@@ -499,7 +499,7 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
 
     <div class="srow" id="hidRow" style="display:none;flex-direction:column;align-items:stretch;gap:6px">
       <div class="st">已隐藏的动作</div>
-      <div class="ss">点一下恢复到列表，历史记录一直都在</div>
+      <div class="ss">点名字恢复到列表（历史保留）；点 ✕ 彻底删除（连历史一起删）</div>
       <div class="hidrow" id="hidList"></div>
     </div>
 
@@ -717,8 +717,9 @@ function renderList(){
   const hid = store.exercises.filter(x=>x.hidden);
   if(hid.length){
     hb.style.display = 'flex';
-    hb.innerHTML = '<span>已隐藏 ' + hid.length + ' 个：</span>' +
-      hid.map(x=>`<button class="hidchip" data-id="${x.id}">${esc(x.name)}</button>`).join('');
+    hb.innerHTML = '<span>已隐藏 ' + hid.length + ' 个（点一下恢复）：</span>' +
+      hid.map(x=>`<button class="hidchip" data-id="${x.id}">${esc(x.name)}</button>`).join('') +
+      '<span style="opacity:.8">· 在设置里可彻底删除</span>';
   }else{
     hb.style.display = 'none';
     hb.innerHTML = '';
@@ -1174,9 +1175,24 @@ function syncSettings(){
   });
   const hid = store.exercises.filter(x=>x.hidden);
   $('hidRow').style.display = hid.length ? 'flex' : 'none';
-  $('hidList').innerHTML = hid.map(x=>`<button class="hidchip" data-id="${x.id}">${esc(x.name)}</button>`).join('');
+  $('hidList').innerHTML = hid.map(x=>`<span class="hiditem"><button class="hidchip" data-id="${x.id}">${esc(x.name)}</button><button class="hiddel" data-del="${x.id}" title="彻底删除" aria-label="彻底删除">✕</button></span>`).join('');
 }
 $('hidList').addEventListener('click', e=>{
+  const del = e.target.closest('.hiddel');
+  if(del){
+    const ex = store.exercises.find(x=>x.id===del.dataset.del);
+    if(!ex) return;
+    if(!confirm('彻底删除「' + ex.name + '」？\n它在所有日期的记录都会一起删掉，无法恢复。')) return;
+    store.exercises = store.exercises.filter(x=>x.id!==ex.id);
+    Object.keys(store.days).forEach(k=>{
+      const d = store.days[k];
+      if(d && d[ex.id] !== undefined) delete d[ex.id];
+      if(d && !Object.keys(d).some(kk=> (d[kk]||0) > 0)) delete store.days[k];
+    });
+    save(); renderList(); renderCal(); renderDay(); syncSettings();
+    showToast('已彻底删除「' + ex.name + '」');
+    return;
+  }
   const b = e.target.closest('.hidchip');
   if(!b) return;
   const ex = store.exercises.find(x=>x.id===b.dataset.id);
@@ -1321,7 +1337,8 @@ const PART_INIT = 0.75;
 const PART_NORMAL = 1.00;
 const PART_LIMIT = 1.75;
 /* 某部位「当天练满、且还在起点」时的理论增量：越接近天花板越小 */
-const PART_DAY_GAIN = 0.005;
+const PART_DAY_GAIN = 0.0005;   // 每个部位每天最多涨这么多
+const PART_OVERLAP = 0.55;      // 同一部位第二个动作的权重（之后递减）
 
 const PART_BY_ID = { sq:['leg'], wt:['chest','shoulder','arm'], yl:['back','leg'], yts:['back','arm'], pb:['core'], pa:['leg'] };
 const PART_KEYS_BY_NAME = { '胸':'chest', '背':'back', '肩':'shoulder', '手臂':'arm', '核心':'core', '腿':'leg' };
@@ -1335,6 +1352,7 @@ const PART_KEYWORDS = [
 ];
 
 function guessParts(name){
+  if(/蛋白粉|营养|补给|维生素/i.test(name)) return [];
   const out = [];
   PART_KEYWORDS.forEach(pair=>{ if(pair[1].test(name)) out.push(PART_KEYS_BY_NAME[pair[0]]); });
   return out;
@@ -1343,6 +1361,8 @@ function partsOf(ex){
   const own = Array.isArray(ex.parts) ? ex.parts.filter(k=> PART_MAP[k]) : [];
   if(own.length) return own;
   if(PART_BY_ID[ex.id]) return PART_BY_ID[ex.id].slice();
+  // 营养补剂这类不算练到哪个部位
+  if(/蛋白粉|营养|补给|维生素|钙片/i.test(ex.name)) return [];
   const g = guessParts(ex.name);
   return g.length ? g : ['leg'];
 }
@@ -1364,76 +1384,77 @@ function computeParts(){
   PART_DEFS.forEach(p=>{ vals[p.k] = PART_INIT; });
   const todayKey = todayStr();
   const perDay = [];
+  const byDate = {};
   let today = null;
 
   Object.keys(store.days).sort().forEach(date=>{
     const d = store.days[date] || {};
-    const frac = {}, cover = {}, did = {};
-    PART_DEFS.forEach(p=>{ frac[p.k] = 0; cover[p.k] = []; did[p.k] = 0; });
+    const perPart = {};
+    PART_DEFS.forEach(p=>{ perPart[p.k] = []; });
     let recorded = 0;
 
     vis.forEach(ex=>{
       const c = d[ex.id] || 0;
       if(c <= 0) return;
       recorded++;
-      partsOf(ex).forEach(k=>{ if(did[k] !== undefined) did[k]++; });
       const t = ex.target || 0;
-      if(t <= 0) return;
-      const f = Math.min(c, t) / t;
-      const m = Math.min(c, t);
+      // 设了目标按完成比例；没设目标只按「做了」给 60%
+      const frac = t > 0 ? Math.min(1, c / t) : 0.6;
       partsOf(ex).forEach(k=>{
-        if(frac[k] === undefined) return;
-        if(f > frac[k]) frac[k] = f;
-        cover[k].push({ ex:ex, m:m });
+        if(!perPart[k]) return;
+        perPart[k].push({ ex: ex, frac: frac });
       });
-    });
-    // 没设目标的动作：按「这天做没做」给比例，避免历史记录白丢
-    PART_DEFS.forEach(p=>{
-      if(frac[p.k] > 0 || !did[p.k]) return;
-      const total = vis.filter(ex=> partsOf(ex).indexOf(p.k) >= 0).length;
-      frac[p.k] = total > 0 ? Math.min(1, did[p.k] / total) : 0;
     });
     if(!recorded) return;
 
-    const gains = {}, sumM = {};
-    PART_DEFS.forEach(p=>{ sumM[p.k] = cover[p.k].reduce((s,x)=> s + x.m, 0); });
+    const gains = {}, scores = {}, alloc = {};
     PART_DEFS.forEach(p=>{
+      const list = perPart[p.k].slice().sort((a, b)=> b.frac - a.frac);
       const v = vals[p.k];
       const room = Math.max(0, (PART_LIMIT - v) / (PART_LIMIT - PART_INIT));
-      const g = PART_DAY_GAIN * frac[p.k] * room;
+      if(!list.length){ gains[p.k] = 0; scores[p.k] = null; return; }
+
+      let num = 0, den = 0;
+      list.forEach((it, i)=>{
+        it.w = Math.pow(PART_OVERLAP, i);
+        num += it.w * it.frac;
+        den += it.w;
+      });
+      const score = den > 0 ? num / den : 0;
+      scores[p.k] = score;
+
+      // 当天这个部位最多只涨 PART_DAY_GAIN，且越接近上限越慢
+      const g = PART_DAY_GAIN * score * room;
       gains[p.k] = g;
       vals[p.k] = v + g;
-    });
 
-    let sumF = 0, cntF = 0;
-    PART_DEFS.forEach(p=>{ if(cover[p.k].length){ sumF += frac[p.k]; cntF++; } });
+      // 按「权重 × 完成度」分摊到具体动作，重复练同一部位的自然拿得少
+      let share = 0;
+      list.forEach(it=>{ share += it.w * it.frac; });
+      list.forEach(it=>{
+        const q = share > 0 ? (it.w * it.frac) / share : 1 / list.length;
+        (alloc[it.ex.id] = alloc[it.ex.id] || []).push({ k: p.k, v: g * q });
+      });
+    });
 
     const items = [];
     vis.forEach(ex=>{
       const c = d[ex.id] || 0;
       if(c <= 0) return;
-      const t = ex.target || 0;
-      if(t <= 0) return;
-      const m = Math.min(c, t);
-      const ks = partsOf(ex);
-      let bump = 0;
-      ks.forEach(k=>{
-        if(gains[k] === undefined) return;
-        const den = sumM[k] || 0;
-        if(den > 0) bump += gains[k] * (m / den);
-      });
-      items.push({ name: ex.name, text: c + ex.unit, parts: ks, gain: bump });
+      const lst = alloc[ex.id] || [];
+      const gain = lst.reduce((s, x)=> s + x.v, 0);
+      items.push({ name: ex.name, text: c + ex.unit, parts: partsOf(ex), gain: gain });
     });
 
-    const rec = { date: date, gains: gains, items: items, C: cntF ? sumF / cntF : 0 };
+    let sumS = 0, cntS = 0;
+    PART_DEFS.forEach(p=>{ if(scores[p.k] !== null){ sumS += scores[p.k]; cntS++; } });
+    const rec = { date: date, gains: gains, items: items, C: cntS ? sumS / cntS : 0 };
     perDay.push(rec);
+    byDate[date] = rec;
     if(date === todayKey) today = rec;
   });
 
-  const byDate = {};
-  perDay.forEach(rec=>{ byDate[rec.date] = rec; });
-
-  const avg = PART_DEFS.reduce((s,p)=> s + vals[p.k], 0) / PART_DEFS.length;
+  const avg = PART_DEFS.reduce((s, p)=> s + vals[p.k], 0) / PART_DEFS.length;
   let lvl = 1, need = 0.02, prog = avg - PART_INIT;
   while(prog >= need && lvl < 99){ prog -= need; lvl++; need = 0.02 + 0.01 * (lvl - 1); }
 
@@ -1453,7 +1474,7 @@ function computeParts(){
   }
   const title = rank;
 
-  const gToday = today ? PART_DEFS.reduce((s,p)=> s + (today.gains[p.k] || 0), 0) : 0;
+  const gToday = today ? PART_DEFS.reduce((s, p)=> s + (today.gains[p.k] || 0), 0) : 0;
 
   return { vals:vals, avg:avg, lvl:lvl, prog:prog, need:need, streak:streak, title:title,
            today:today, gToday:gToday, days:perDay.length,
@@ -1476,8 +1497,8 @@ function openSys(){
 
   const diff = PART_NORMAL - r.avg;
   const sinceTxt = r.first ? '（自 ' + r.first.slice(5).replace('-', '月') + '日起）' : '';
-  $('sysBase').innerHTML = '正常成年男性 ' + PART_NORMAL.toFixed(2) + ' · 当前平均 ' + r.avg.toFixed(3) +
-    ' · ' + (diff > 0 ? '距正常还差 ' + diff.toFixed(3) : '已超出正常 ' + (-diff).toFixed(3)) +
+  $('sysBase').innerHTML = '正常成年男性 ' + PART_NORMAL.toFixed(2) + ' · 当前平均 ' + r.avg.toFixed(4) +
+    ' · ' + (diff > 0 ? '距正常还差 ' + diff.toFixed(4) : '已超出正常 ' + (-diff).toFixed(4)) +
     '<br>已累计 ' + r.days + ' 天记录' + sinceTxt;
 
   const viewDate = currentDate;
@@ -1493,15 +1514,15 @@ function openSys(){
     const w = Math.min(100, Math.max(3, (v - 0.6) / (PART_LIMIT - 0.6) * 100));
     return '<div class="attr"><div class="an">' + p.name + '</div>'
       + '<div class="at"><i style="width:' + w.toFixed(1) + '%;background:' + p.color + '"></i></div>'
-      + '<div class="av">' + v.toFixed(3) + '</div>'
-      + '<div class="ad" style="color:' + (d > 0 ? p.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(4) : '+0.0000') + '</div></div>';
+      + '<div class="av">' + v.toFixed(4) + '</div>'
+      + '<div class="ad" style="color:' + (d > 0 ? p.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(4) : '0.0000') + '</div></div>';
   }).join('');
 
   $('sysScoreK').textContent = tag + '综合';
   $('sysTodayK').textContent = tag + '增幅';
   $('sysLogK').textContent = isToday ? '今 日 结 算' : (dShort + ' 结 算');
   $('sysScore').innerHTML = Math.round((rec ? rec.C : 0) * 100) + '<i> 分</i>';
-  $('sysToday').innerHTML = '+' + dayGain.toFixed(3);
+  $('sysToday').innerHTML = '+' + dayGain.toFixed(4);
   $('sysStreak').innerHTML = r.streak + '<i> 天</i>';
 
   const rows = rec ? rec.items.slice() : [];
