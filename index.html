@@ -1368,14 +1368,15 @@ function computeParts(){
 
   Object.keys(store.days).sort().forEach(date=>{
     const d = store.days[date] || {};
-    const frac = {}, cover = {};
-    PART_DEFS.forEach(p=>{ frac[p.k] = 0; cover[p.k] = []; });
+    const frac = {}, cover = {}, did = {};
+    PART_DEFS.forEach(p=>{ frac[p.k] = 0; cover[p.k] = []; did[p.k] = 0; });
     let recorded = 0;
 
     vis.forEach(ex=>{
       const c = d[ex.id] || 0;
       if(c <= 0) return;
       recorded++;
+      partsOf(ex).forEach(k=>{ if(did[k] !== undefined) did[k]++; });
       const t = ex.target || 0;
       if(t <= 0) return;
       const f = Math.min(c, t) / t;
@@ -1385,6 +1386,12 @@ function computeParts(){
         if(f > frac[k]) frac[k] = f;
         cover[k].push({ ex:ex, m:m });
       });
+    });
+    // 没设目标的动作：按「这天做没做」给比例，避免历史记录白丢
+    PART_DEFS.forEach(p=>{
+      if(frac[p.k] > 0 || !did[p.k]) return;
+      const total = vis.filter(ex=> partsOf(ex).indexOf(p.k) >= 0).length;
+      frac[p.k] = total > 0 ? Math.min(1, did[p.k] / total) : 0;
     });
     if(!recorded) return;
 
@@ -1446,7 +1453,8 @@ function computeParts(){
   const gToday = today ? PART_DEFS.reduce((s,p)=> s + (today.gains[p.k] || 0), 0) : 0;
 
   return { vals:vals, avg:avg, lvl:lvl, prog:prog, need:need, streak:streak, title:title,
-           today:today, gToday:gToday };
+           today:today, gToday:gToday, days:perDay.length,
+           first:perDay.length ? perDay[0].date : null };
 }
 
 function renderSys(){
@@ -1463,8 +1471,10 @@ function openSys(){
   $('sysXpFill').style.width = Math.max(0, Math.min(100, r.prog / r.need * 100)) + '%';
 
   const diff = PART_NORMAL - r.avg;
+  const sinceTxt = r.first ? '（自 ' + r.first.slice(5).replace('-', '月') + '日起）' : '';
   $('sysBase').innerHTML = '正常成年男性 ' + PART_NORMAL.toFixed(2) + ' · 当前平均 ' + r.avg.toFixed(3) +
-    ' · ' + (diff > 0 ? '距正常还差 ' + diff.toFixed(3) : '已超出正常 ' + (-diff).toFixed(3));
+    ' · ' + (diff > 0 ? '距正常还差 ' + diff.toFixed(3) : '已超出正常 ' + (-diff).toFixed(3)) +
+    '<br>已累计 ' + r.days + ' 天记录' + sinceTxt;
 
   $('sysAttrs').innerHTML = PART_DEFS.map(p=>{
     const v = r.vals[p.k];
