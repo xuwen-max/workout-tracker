@@ -886,6 +886,7 @@ $('exTarget').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDef
 function setDate(d, syncCal){
   currentDate = d;
   if(syncCal) calMonth = d.slice(0,7);
+  try { localStorage.setItem('workout_date', d); } catch(e){}
   renderList(); renderCal(); renderDay();
 }
 $('prevBtn').addEventListener('click', ()=> setDate(addDays(currentDate,-1), true));
@@ -1572,6 +1573,19 @@ $('sysModal').addEventListener('click', e=>{ if(e.target.id === 'sysModal') $('s
   sync();
 })();
 /* ===== 初始化 ===== */
+(function restoreDate(){
+  // 刷新后回到上次看的日期；上限是今天，看未来没有意义
+  let saved = null;
+  try { saved = localStorage.getItem('workout_date'); } catch(e){}
+  const today = todayStr();
+  if(saved && /^\d{4}-\d{2}-\d{2}$/.test(saved) && saved <= today){
+    currentDate = saved;
+    calMonth = saved.slice(0,7);
+  } else if(saved){
+    // 存的是未来或坏格式，回到今天
+    try { localStorage.setItem('workout_date', today); } catch(e){}
+  }
+})();
 renderList();
 renderCal();
 renderDay();
