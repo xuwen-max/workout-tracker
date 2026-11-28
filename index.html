@@ -989,7 +989,8 @@ function renderDay(){
 }
 
 /* ===== 组间休息计时 ===== */
-let restTimer = null, restEndAt = 0, restTotal = 0, restExtended = false, restRunning = false;
+let restTimer = null, restEndAt = 0, restTotal = 0, restRunning = false;
+const REST_MAX = 120000;
 
 /* 声音：点按钮是用户手势，可在这里解锁音频；近无声振荡器让页面在后台不被冻结 */
 let audioCtx = null, keepOsc = null;
@@ -1049,14 +1050,19 @@ function notifyRestEnd(){
   }catch(e){}
 }
 
+function updateRestAdd(){
+  const b = $('restAdd');
+  const can = restRunning && (restTotal + 30000) <= REST_MAX;
+  b.disabled = !can;
+  b.classList.toggle('used', !can);
+}
 function startRest(){
-  restTotal = (store.settings.rest.seconds || 90) * 1000;
+  restTotal = Math.min(REST_MAX, (store.settings.rest.seconds || 90) * 1000);
   restEndAt = Date.now() + restTotal;
-  restExtended = false; restRunning = true;
-  const add = $('restAdd');
-  add.disabled = false; add.classList.remove('used');
+  restRunning = true;
   document.body.classList.add('resting');
   $('restBar').classList.add('show');
+  updateRestAdd();
   startKeepAlive();
   tickRest();
   clearInterval(restTimer);
@@ -1086,12 +1092,11 @@ function tickRest(){
 }
 $('restSkip').addEventListener('click', stopRest);
 $('restAdd').addEventListener('click', ()=>{
-  if(!restRunning || restExtended) return;
-  restExtended = true;
+  if(!restRunning) return;
+  if(restTotal + 30000 > REST_MAX){ updateRestAdd(); return; }
   restEndAt += 30000;
   restTotal += 30000;
-  const b = $('restAdd');
-  b.disabled = true; b.classList.add('used');
+  updateRestAdd();
   tickRest();
 });
 /* 首页按钮：手动开始一次休息 */
