@@ -585,10 +585,40 @@ function setCount(exId, date, val){
   store.days[date][exId] = Math.max(0, Math.min(9999, Math.round(val)||0));
   save();
 }
-/* 隐藏是从“哪天隐藏的”开始生效的：那之前的日子照旧显示、照旧算属性 */
+/* 隐藏按“区间”记录：[{from,to}]，from 起生效，to 当天恢复（to 为空表示仍隐藏）。
+   所以“哪天隐藏”不会影响之前，“哪天恢复”也不会倒着影响之前。 */
+function hiddenRanges(ex){
+  if(Array.isArray(ex.ranges)) return ex.ranges;
+  // 兼容旧数据：单个 hidden + hiddenAt
+  if(ex.hidden){
+    ex.ranges = [{ from: ex.hiddenAt || todayStr(), to: null }];
+  } else {
+    ex.ranges = [];
+  }
+  return ex.ranges;
+}
+function isHiddenNow(ex){
+  return hiddenRanges(ex).some(r=> !r.to);
+}
 function hiddenOn(ex, date){
-  if(!ex.hidden) return false;
-  return date >= (ex.hiddenAt || '0000-00-00');
+  const rs = hiddenRanges(ex);
+  if(!rs.length) return false;
+  return rs.some(r=> date >= r.from && (!r.to || date < r.to));
+}
+/* 恢复：只把“当前这段隐藏”在今天就结束，之前的日子继续算隐藏 */
+function restoreExercise(ex){
+  const today = todayStr();
+  const rs = hiddenRanges(ex);
+  const open = rs.find(r=> !r.to);
+  if(open){
+    if(open.from >= today){
+      ex.ranges = rs.filter(r=> r !== open);   // 当天隐藏又当天恢复，等于没隐藏
+    } else {
+      open.to = today;                          // 今天起恢复，之前仍隐藏
+    }
+  }
+  ex.hidden = false;
+  delete ex.hiddenAt;
 }
 function visibleExercises(date){
   const d = date || currentDate || todayStr();
@@ -722,7 +752,7 @@ function renderList(){
 
   // 列表下方直接给出隐藏动作的恢复入口，不用翻设置
   const hb = $('hidBar');
-  const hid = store.exercises.filter(x=>x.hidden);
+  const hid = store.exercises.filter(x=>isHiddenNow(x));
   if(hid.length){
     hb.style.display = 'flex';
     hb.innerHTML = '<span>已隐藏 ' + hid.length + ' 个：</span>' +
@@ -765,6 +795,7 @@ exList.addEventListener('click', e=>{
     if(confirm(`从列表隐藏「${ex.name}」？\n历史记录会保留，列表下方和设置里都能恢复。`)){
       ex.hidden = true;
       ex.hiddenAt = todayStr();
+      if(!isHiddenNow(ex)) hiddenRanges(ex).push({ from: todayStr(), to: null });
       save(); renderList(); renderCal(); renderDay(); syncSettings();
       showToast('已隐藏，列表下方可恢复');
     }
@@ -777,8 +808,7 @@ $('hidBar').addEventListener('click', e=>{
   if(!b) return;
   const ex = store.exercises.find(x=>x.id===b.dataset.id);
   if(!ex) return;
-  ex.hidden = false;
-  delete ex.hiddenAt;
+  restoreExercise(ex);
   save(); renderList(); renderCal(); renderDay(); syncSettings();
   showToast('已恢复「' + ex.name + '」');
 });
@@ -848,6 +878,8 @@ $('exHide').addEventListener('click', ()=>{
   const ex = store.exercises.find(x=>x.id===editingExId);
   if(!ex) return;
   ex.hidden = true;
+  ex.hiddenAt = todayStr();
+  if(!isHiddenNow(ex)) hiddenRanges(ex).push({ from: todayStr(), to: null });
   save();
   $('exModal').classList.remove('show'); editingExId = null;
   renderList(); renderCal(); renderDay(); syncSettings();
@@ -861,7 +893,7 @@ $('exOk').addEventListener('click', ()=>{
   if(!nm){ showToast('名称不能为空'); return; }
   const clash = store.exercises.find(x=>x.id!==ex.id && x.name===nm);
   if(clash){
-    showToast(clash.hidden ? '「' + nm + '」被隐藏了，可在列表下方恢复' : '已经有同名动作了');
+    showToast(isHiddenNow(clash) ? '「' + nm + '」被隐藏了，可在列表下方恢复' : '已经有同名动作了');
     return;
   }
   const tg = parseInt($('exTarget').value, 10);
@@ -932,8 +964,8 @@ $('confirmAdd').addEventListener('click', ()=>{
   if(!name){ showToast('请输入动作名称'); return; }
   const dup = store.exercises.find(x=>x.name===name);
   if(dup){
-    if(dup.hidden){
-      dup.hidden = false;
+    if(isHiddenNow(dup)){
+      restoreExercise(dup);
       save(); renderList(); renderCal(); renderDay(); syncSettings();
       closeAddModal();
       showToast('「' + name + '」之前被隐藏了，已帮你恢复');
@@ -1184,7 +1216,7 @@ function syncSettings(){
   document.querySelectorAll('#restChips button').forEach(b=>{
     b.classList.toggle('on', Number(b.dataset.s)===s.rest.seconds);
   });
-  const hid = store.exercises.filter(x=>x.hidden);
+  const hid = store.exercises.filter(x=>isHiddenNow(x));
   $('hidRow').style.display = hid.length ? 'flex' : 'none';
   $('hidList').innerHTML = hid.map(x=>`<span class="hiditem"><button class="hidchip" data-id="${x.id}">${esc(x.name)}</button><button class="hiddel" data-del="${x.id}" title="彻底删除" aria-label="彻底删除">✕</button></span>`).join('');
 }
@@ -1208,8 +1240,7 @@ $('hidList').addEventListener('click', e=>{
   if(!b) return;
   const ex = store.exercises.find(x=>x.id===b.dataset.id);
   if(!ex) return;
-  ex.hidden = false;
-  delete ex.hiddenAt;
+  restoreExercise(ex);
   save(); renderList(); renderCal(); renderDay(); syncSettings();
   showToast('已恢复「' + ex.name + '」');
 });
@@ -1253,8 +1284,9 @@ $('importFile').addEventListener('change', e=>{
           name: String(x.name).trim().slice(0, 12),
           unit: units.indexOf(x.unit) >= 0 ? x.unit : '组',
           target: (x.target === undefined || x.target === null || x.target === '') ? undefined : clamp(x.target, 9999),
-          hidden: !!x.hidden,
+          hidden: isHiddenNow(x),
     hiddenAt: x.hiddenAt || '',
+    ranges: hiddenRanges(x).map(r=> ({ from: r.from, to: r.to || '' })),
         }));
       if(!exercises.length) throw new Error('no exercise');
 
