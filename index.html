@@ -235,23 +235,23 @@ body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:70;align-items:center;justify-content:center;padding:24px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .modal.show{display:flex}
 .modal.kb{align-items:flex-start;padding-top:calc(12px + env(safe-area-inset-top))}
-.mbox{width:100%;max-width:320px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-height:calc(100dvh - 48px);overflow-y:auto}
+.mbox{width:100%;max-width:320px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-height:calc(100dvh - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .mtitle{font-size:15px;font-weight:800;margin-bottom:4px}
 .mbox input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:11px 12px;font-size:17px;outline:none;font-family:inherit}
 .mbox input:focus{border-color:var(--acc)}
 input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
-.mfl{font-size:11px;color:var(--t3);margin:12px 0 5px}
-.selrow{display:flex;flex-wrap:wrap;gap:6px}
-.pchip{background:var(--bg);border:1px solid var(--line);color:var(--t2);border-radius:999px;padding:7px 13px;font-size:12.5px;cursor:pointer;font-family:inherit}
+.mfl{font-size:11px;color:var(--t3);margin:9px 0 4px}
+.selrow{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.pchip{background:var(--bg);border:1px solid var(--line);color:var(--t2);border-radius:999px;padding:8px 0;font-size:11.5px;text-align:center;white-space:nowrap;cursor:pointer;font-family:inherit}
 .pchip.sel{background:var(--acc);border-color:var(--acc);color:#1a1a1f;font-weight:700}
 .sysrow .st{color:var(--t3);font-size:12px;margin-right:6px}
 .sysrow .sp{font-size:10.5px;color:var(--t3);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-right:6px;white-space:nowrap}
 
-.mbtns{display:flex;gap:8px;margin-top:16px}
+.mbtns{display:flex;gap:8px;margin-top:12px}
 .mbtns button{flex:1;border-radius:10px;padding:11px;font-size:14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--t1);font-family:inherit}
 .mbtns button.primary{background:var(--acc);border-color:var(--acc);color:#1a1a1f;font-weight:700}
-.mops{display:flex;gap:8px;margin-top:14px}
+.mops{display:flex;gap:8px;margin-top:10px}
 .mops button{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--t2);border-radius:10px;padding:9px;font-size:12.5px;cursor:pointer;font-family:inherit}
 .mops button:active{transform:scale(.97)}
 .mops button.warn{color:var(--danger)}
