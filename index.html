@@ -469,12 +469,12 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     <div class="attrs" id="sysAttrs"></div>
     <div class="sysbase" id="sysBase"></div>
     <div class="syssum">
-      <div><div class="k">今日综合</div><div class="v" id="sysScore">0<i> 分</i></div></div>
-      <div><div class="k">今日增幅</div><div class="v up" id="sysToday">+0.000</div></div>
+      <div><div class="k" id="sysScoreK">今日综合</div><div class="v" id="sysScore">0<i> 分</i></div></div>
+      <div><div class="k" id="sysTodayK">今日增幅</div><div class="v up" id="sysToday">+0.000</div></div>
       <div><div class="k">连续打卡</div><div class="v" id="sysStreak">0<i> 天</i></div></div>
     </div>
     <div class="syslog">
-      <div class="slh">今 日 结 算</div>
+      <div class="slh" id="sysLogK">今 日 结 算</div>
       <div id="sysLogList"></div>
     </div>
     <div class="sysnote">
@@ -1430,6 +1430,9 @@ function computeParts(){
     if(date === todayKey) today = rec;
   });
 
+  const byDate = {};
+  perDay.forEach(rec=>{ byDate[rec.date] = rec; });
+
   const avg = PART_DEFS.reduce((s,p)=> s + vals[p.k], 0) / PART_DEFS.length;
   let lvl = 1, need = 0.02, prog = avg - PART_INIT;
   while(prog >= need && lvl < 99){ prog -= need; lvl++; need = 0.02 + 0.01 * (lvl - 1); }
@@ -1454,13 +1457,14 @@ function computeParts(){
 
   return { vals:vals, avg:avg, lvl:lvl, prog:prog, need:need, streak:streak, title:title,
            today:today, gToday:gToday, days:perDay.length,
-           first:perDay.length ? perDay[0].date : null };
+           first:perDay.length ? perDay[0].date : null, byDate:byDate };
 }
 
 function renderSys(){
   const r = computeParts();
   $('sysLv').textContent = 'Lv.' + r.lvl;
-  $('sysSum').textContent = '平均 ' + r.avg.toFixed(3) + ' · 今日 +' + r.gToday.toFixed(4);
+    $('sysSum').textContent = '平均 ' + r.avg.toFixed(3) + ' · ' +
+    (r.today ? '今日 +' + r.gToday.toFixed(4) : '累计 ' + r.days + ' 天');
   $('sysTitle').textContent = r.title;
 }
 
@@ -1476,9 +1480,16 @@ function openSys(){
     ' · ' + (diff > 0 ? '距正常还差 ' + diff.toFixed(3) : '已超出正常 ' + (-diff).toFixed(3)) +
     '<br>已累计 ' + r.days + ' 天记录' + sinceTxt;
 
+  const viewDate = currentDate;
+  const rec = r.byDate[viewDate] || null;
+  const isToday = viewDate === todayStr();
+  const dShort = viewDate.slice(5).replace('-', '月') + '日';
+  const tag = isToday ? '今日' : dShort;
+  const dayGain = rec ? PART_DEFS.reduce((s,p)=> s + (rec.gains[p.k] || 0), 0) : 0;
+
   $('sysAttrs').innerHTML = PART_DEFS.map(p=>{
     const v = r.vals[p.k];
-    const d = r.today ? (r.today.gains[p.k] || 0) : 0;
+    const d = rec ? (rec.gains[p.k] || 0) : 0;
     const w = Math.min(100, Math.max(3, (v - 0.6) / (PART_LIMIT - 0.6) * 100));
     return '<div class="attr"><div class="an">' + p.name + '</div>'
       + '<div class="at"><i style="width:' + w.toFixed(1) + '%;background:' + p.color + '"></i></div>'
@@ -1486,11 +1497,14 @@ function openSys(){
       + '<div class="ad" style="color:' + (d > 0 ? p.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(4) : '+0.0000') + '</div></div>';
   }).join('');
 
-  $('sysScore').innerHTML = Math.round((r.today ? r.today.C : 0) * 100) + '<i> 分</i>';
-  $('sysToday').innerHTML = '+' + r.gToday.toFixed(3);
+  $('sysScoreK').textContent = tag + '综合';
+  $('sysTodayK').textContent = tag + '增幅';
+  $('sysLogK').textContent = isToday ? '今 日 结 算' : (dShort + ' 结 算');
+  $('sysScore').innerHTML = Math.round((rec ? rec.C : 0) * 100) + '<i> 分</i>';
+  $('sysToday').innerHTML = '+' + dayGain.toFixed(3);
   $('sysStreak').innerHTML = r.streak + '<i> 天</i>';
 
-  const rows = r.today ? r.today.items.slice() : [];
+  const rows = rec ? rec.items.slice() : [];
   $('sysLogList').innerHTML = rows.length
     ? rows.map(it=>{
         const chips = it.parts.map(k=> '<i class="sp" style="color:' + PART_MAP[k].color + '">' + PART_MAP[k].name + '</i>').join('');
@@ -1498,7 +1512,7 @@ function openSys(){
           + '<span class="spbox">' + chips + '</span>'
           + '<span class="sg' + (it.gain > 0 ? '' : ' dim') + '">' + (it.gain > 0 ? '+' + it.gain.toFixed(4) : '+0.0000') + '</span></div>';
       }).join('')
-    : '<div class="sysrow"><span class="sn" style="color:var(--t3);font-weight:400">今天还没有记录</span></div>';
+    : '<div class="sysrow"><span class="sn" style="color:var(--t3);font-weight:400">' + (isToday ? '今天还没有记录' : dShort + '没有记录') + '</span></div>';
 
   $('sysModal').classList.add('show');
 }
