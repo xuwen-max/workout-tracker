@@ -725,7 +725,11 @@ $('exOk').addEventListener('click', ()=>{
   if(!ex) return;
   const nm = $('exName').value.trim();
   if(!nm){ showToast('名称不能为空'); return; }
-  if(store.exercises.some(x=>x.id!==ex.id && x.name===nm)){ showToast('已经有同名动作了'); return; }
+  const clash = store.exercises.find(x=>x.id!==ex.id && x.name===nm);
+  if(clash){
+    showToast(clash.hidden ? '「' + nm + '」被隐藏了，可在列表下方恢复' : '已经有同名动作了');
+    return;
+  }
   const tg = parseInt($('exTarget').value, 10);
   ex.name = nm;
   ex.target = (isNaN(tg)||tg<0) ? 0 : Math.min(9999, tg);
@@ -785,7 +789,18 @@ $('unitRow').addEventListener('click', e=>{
 $('confirmAdd').addEventListener('click', ()=>{
   const name = $('newName').value.trim();
   if(!name){ showToast('请输入动作名称'); return; }
-  if(store.exercises.some(x=>x.name===name)){ showToast('这个动作已存在'); return; }
+  const dup = store.exercises.find(x=>x.name===name);
+  if(dup){
+    if(dup.hidden){
+      dup.hidden = false;
+      save(); renderList(); renderCal(); renderDay(); syncSettings();
+      closeAddModal();
+      showToast('「' + name + '」之前被隐藏了，已帮你恢复');
+      return;
+    }
+    showToast('这个动作已存在');
+    return;
+  }
   const tg = parseInt($('newTarget').value, 10);
   store.exercises.push({
     id:'ex_'+Date.now(), name, unit:selectedUnit,
@@ -1062,11 +1077,36 @@ $('importFile').addEventListener('change', e=>{
   reader.onload = ()=>{
     try{
       const data = JSON.parse(reader.result);
-      if(!data || !Array.isArray(data.exercises) || typeof data.days !== 'object' || data.days === null){
-        throw new Error('bad');
-      }
+      if(!data || !Array.isArray(data.exercises)) throw new Error('bad');
+      const units = ['组','次','分钟','公里'];
+      const clamp = (v, max)=>{ const n = parseInt(v, 10); return isNaN(n) ? 0 : Math.max(0, Math.min(max, n)); };
+
+      const exercises = data.exercises
+        .filter(x=> x && typeof x.name === 'string' && x.name.trim())
+        .map((x, i)=>({
+          id: (typeof x.id === 'string' && x.id) ? x.id : 'ex_' + Date.now() + '_' + i,
+          name: String(x.name).trim().slice(0, 12),
+          unit: units.indexOf(x.unit) >= 0 ? x.unit : '组',
+          target: (x.target === undefined || x.target === null || x.target === '') ? undefined : clamp(x.target, 9999),
+          hidden: !!x.hidden,
+        }));
+      if(!exercises.length) throw new Error('no exercise');
+
+      const srcDays = (data.days && typeof data.days === 'object') ? data.days : {};
+      const days = {};
+      Object.keys(srcDays).forEach(k=>{
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+        const src = srcDays[k] || {};
+        const dst = {};
+        Object.keys(src).forEach(id=>{
+          const v = clamp(src[id], 9999);
+          if(v > 0) dst[id] = v;
+        });
+        if(Object.keys(dst).length) days[k] = dst;
+      });
+
       if(!confirm('导入会覆盖当前所有记录，确定吗？')){ e.target.value=''; return; }
-      store = normalize({exercises:data.exercises, days:data.days, settings:data.settings||store.settings});
+      store = normalize({ exercises, days, settings: data.settings || store.settings });
       save(); renderList(); renderCal(); renderDay(); syncSettings();
       showToast('备份已导入');
     }catch(err){
