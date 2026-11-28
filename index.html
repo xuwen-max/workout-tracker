@@ -1437,18 +1437,16 @@ function computeParts(){
     else break;
   }
 
-  let best = PART_DEFS[0];
-  PART_DEFS.forEach(p=>{ if(vals[p.k] > vals[best.k]) best = p; });
   let rank = '亚健康';
   for(let i = 0; i < PART_RANKS.length; i++){
     if(avg < PART_RANKS[i][0]){ rank = PART_RANKS[i][1]; break; }
   }
-  const title = rank + ' · ' + best.name + '强';
+  const title = rank;
 
   const gToday = today ? PART_DEFS.reduce((s,p)=> s + (today.gains[p.k] || 0), 0) : 0;
 
   return { vals:vals, avg:avg, lvl:lvl, prog:prog, need:need, streak:streak, title:title,
-           today:today, gToday:gToday, best:best };
+           today:today, gToday:gToday };
 }
 
 function renderSys(){
