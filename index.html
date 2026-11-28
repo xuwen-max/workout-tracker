@@ -123,6 +123,7 @@ header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:bl
 .empty{text-align:center;color:var(--t3);padding:34px 10px;font-size:13px}
 .restorebtn{margin-top:14px;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:10px;padding:10px 16px;font-size:13px;font-family:inherit;cursor:pointer}
 .restorebtn:active{transform:scale(.97)}
+.hidbar{display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:11.5px;color:var(--t3);line-height:1.6}
 /* 日历 */
 .cal{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-top:14px;padding:12px 12px 14px}
 .cal .ch{display:flex;align-items:center;gap:6px;margin-bottom:10px}
@@ -286,23 +287,8 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     <button class="tbtn add" id="addBtn">＋ 添加动作</button>
   </div>
 
-  <div class="addform" id="addForm">
-    <input id="newName" type="text" placeholder="动作名称，如：卷腹 / 跳绳" maxlength="12">
-    <div class="unitrow" id="unitRow">
-      <div class="unit" data-u="组">组</div>
-      <div class="unit" data-u="次">次</div>
-      <div class="unit" data-u="分钟">分钟</div>
-      <div class="unit" data-u="公里">公里</div>
-    </div>
-    <div class="mfl">目标值（可不填，填了就会显示进度）</div>
-    <input id="newTarget" type="number" inputmode="numeric" min="1" max="9999" placeholder="例如 5">
-    <div class="addbtns">
-      <button class="tbtn" id="confirmAdd" style="flex:1">确认添加</button>
-      <button class="tbtn" id="cancelAdd" style="flex:1">取消</button>
-    </div>
-  </div>
-
   <div class="exlist" id="exList"></div>
+  <div class="hidbar" id="hidBar"></div>
 
   <div class="cal">
     <div class="ch">
@@ -368,6 +354,27 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     <div class="mbtns">
       <button id="exCancel">取消</button>
       <button class="primary" id="exOk">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="addModal">
+  <div class="mbox">
+    <div class="mtitle">添加动作</div>
+    <div class="mfl">名称</div>
+    <input id="newName" type="text" maxlength="12" placeholder="如：卷腹 / 跳绳">
+    <div class="mfl">单位</div>
+    <div class="unitrow" id="unitRow">
+      <div class="unit" data-u="组">组</div>
+      <div class="unit" data-u="次">次</div>
+      <div class="unit" data-u="分钟">分钟</div>
+      <div class="unit" data-u="公里">公里</div>
+    </div>
+    <div class="mfl">目标值（0 表示不设目标）</div>
+    <input id="newTarget" type="number" inputmode="numeric" min="0" max="9999" placeholder="例如 5">
+    <div class="mbtns">
+      <button id="cancelAdd">取消</button>
+      <button class="primary" id="confirmAdd">添加</button>
     </div>
   </div>
 </div>
@@ -576,10 +583,22 @@ function renderList(){
         <div class="count ${isBig?'small':''}" data-count="${ex.id}">${c}</div>
         <button class="step plus" data-id="${ex.id}">＋</button>
       </div>
-      <button class="delbtn" data-del="${ex.id}" title="删除动作">✕</button>
+      <button class="delbtn" data-del="${ex.id}" title="隐藏这个动作">✕</button>
       ${hasTarget?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}`;
     exList.appendChild(card);
   });
+
+  // 列表下方直接给出隐藏动作的恢复入口，不用翻设置
+  const hb = $('hidBar');
+  const hid = store.exercises.filter(x=>x.hidden);
+  if(hid.length){
+    hb.style.display = 'flex';
+    hb.innerHTML = '<span>已隐藏 ' + hid.length + ' 个：</span>' +
+      hid.map(x=>`<button class="hidchip" data-id="${x.id}">${esc(x.name)}</button>`).join('');
+  }else{
+    hb.style.display = 'none';
+    hb.innerHTML = '';
+  }
 }
 
 /* ===== 交互：加减 / 直接输入 / 删除 / 编辑 ===== */
@@ -611,12 +630,23 @@ exList.addEventListener('click', e=>{
   } else if(del){
     const ex = store.exercises.find(x=>x.id===del.dataset.del);
     if(!ex) return;
-    if(confirm(`从列表隐藏「${ex.name}」？\n历史记录会保留，之后可以在设置里恢复。`)){
+    if(confirm(`从列表隐藏「${ex.name}」？\n历史记录会保留，列表下方和设置里都能恢复。`)){
       ex.hidden = true;
       save(); renderList(); renderCal(); renderDay(); syncSettings();
-      showToast('已隐藏，可在设置里恢复');
+      showToast('已隐藏，列表下方可恢复');
     }
   }
+});
+
+/* 列表下方的「已隐藏」胶囊：点一下恢复 */
+$('hidBar').addEventListener('click', e=>{
+  const b = e.target.closest('.hidchip');
+  if(!b) return;
+  const ex = store.exercises.find(x=>x.id===b.dataset.id);
+  if(!ex) return;
+  ex.hidden = false;
+  save(); renderList(); renderCal(); renderDay(); syncSettings();
+  showToast('已恢复「' + ex.name + '」');
 });
 
 /* ===== 数字输入弹层 ===== */
@@ -729,21 +759,26 @@ $('prevBtn').addEventListener('click', ()=> setDate(addDays(currentDate,-1), tru
 $('nextBtn').addEventListener('click', ()=> setDate(addDays(currentDate,1), true));
 $('homeBtn').addEventListener('click', ()=> setDate(todayStr(), true));
 
-/* ===== 清空 / 复制 ===== */
-/* ===== 添加动作 ===== */
-const addForm = $('addForm');
-$('addBtn').addEventListener('click', ()=>{
-  const showing = addForm.classList.toggle('show');
-  if(showing) $('newName').focus();
-});
-$('cancelAdd').addEventListener('click', ()=>{
-  addForm.classList.remove('show'); $('newName').value=''; $('newTarget').value='';
-});
+/* ===== 添加动作（弹层） ===== */
+function resetAddForm(){
+  $('newName').value = ''; $('newTarget').value = '';
+  selectedUnit = '组';
+  document.querySelectorAll('#unitRow .unit').forEach(x=>x.classList.toggle('sel', x.dataset.u==='组'));
+}
+function openAddModal(){
+  resetAddForm();
+  $('addModal').classList.add('show');
+  setTimeout(()=>$('newName').focus(), 80);
+}
+function closeAddModal(){ $('addModal').classList.remove('show'); }
+$('addBtn').addEventListener('click', openAddModal);
+$('cancelAdd').addEventListener('click', closeAddModal);
+$('addModal').addEventListener('click', e=>{ if(e.target.id==='addModal') closeAddModal(); });
 $('unitRow').addEventListener('click', e=>{
   const u=e.target.closest('.unit');
   if(!u) return;
   selectedUnit = u.dataset.u;
-  document.querySelectorAll('.unit').forEach(x=>x.classList.toggle('sel', x.dataset.u===selectedUnit));
+  document.querySelectorAll('#unitRow .unit').forEach(x=>x.classList.toggle('sel', x.dataset.u===selectedUnit));
 });
 $('confirmAdd').addEventListener('click', ()=>{
   const name = $('newName').value.trim();
@@ -754,11 +789,12 @@ $('confirmAdd').addEventListener('click', ()=>{
     id:'ex_'+Date.now(), name, unit:selectedUnit,
     target:(isNaN(tg)||tg<0)?0:Math.min(9999,tg)
   });
-  save(); renderList(); renderCal(); renderDay();
-  addForm.classList.remove('show'); $('newName').value=''; $('newTarget').value='';
-  showToast(`已添加「${name}」`);
+  save(); renderList(); renderCal(); renderDay(); syncSettings();
+  closeAddModal();
+  showToast('已添加「' + name + '」');
 });
-
+$('newName').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('newTarget').focus(); } });
+$('newTarget').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('confirmAdd').click(); } });
 /* ===== 日历热力图 ===== */
 $('calPrev').addEventListener('click', ()=> shiftMonth(-1));
 $('calNext').addEventListener('click', ()=> shiftMonth(1));
