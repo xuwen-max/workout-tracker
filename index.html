@@ -717,9 +717,8 @@ function renderList(){
   const hid = store.exercises.filter(x=>x.hidden);
   if(hid.length){
     hb.style.display = 'flex';
-    hb.innerHTML = '<span>已隐藏 ' + hid.length + ' 个（点一下恢复）：</span>' +
-      hid.map(x=>`<button class="hidchip" data-id="${x.id}">${esc(x.name)}</button>`).join('') +
-      '<span style="opacity:.8">· 在设置里可彻底删除</span>';
+    hb.innerHTML = '<span>已隐藏 ' + hid.length + ' 个：</span>' +
+      hid.map(x=>`<button class="hidchip" data-id="${x.id}">${esc(x.name)}</button>`).join('');
   }else{
     hb.style.display = 'none';
     hb.innerHTML = '';
