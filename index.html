@@ -83,6 +83,46 @@ header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:bl
 .goalbar .gl b{color:var(--t1);font-size:12px}
 .gtrack{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
 .gtrack i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff6900,#ff8c2e);border-radius:99px;transition:width .35s ease}
+/* 系统面板 */
+.sysbar{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 14px;cursor:pointer;transition:transform .15s}
+.sysbar:active{transform:scale(.99)}
+.sysbar .slv{font-weight:900;font-size:15px;color:var(--acc);letter-spacing:.02em}
+.sysbar .sinfo{flex:1;min-width:0}
+.sysbar .sk{font-size:10.5px;color:var(--t3);font-variant-numeric:tabular-nums}
+.sysbar .sv{font-size:13px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sysbar .schev{color:var(--t3);font-size:18px}
+.sysbox{max-width:400px}
+.syshead{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.syshead span:first-child{font-size:14px;font-weight:800;letter-spacing:.14em;color:var(--t2)}
+.systag{margin-left:auto;font-size:9.5px;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:2px 7px;opacity:.85;white-space:nowrap}
+.lvrow{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.lvnum{font-size:32px;font-weight:900;line-height:1}
+.lvnum small{font-size:12px;font-weight:700;color:var(--t3);margin-left:2px}
+.xp{flex:1}
+.xprow{display:flex;justify-content:space-between;font-size:10.5px;color:var(--t3);margin-bottom:5px;font-variant-numeric:tabular-nums}
+.xptrack{height:7px;border-radius:99px;background:var(--line);overflow:hidden}
+.xptrack i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),#ffb066);transition:width .35s}
+.attrs{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+.attr{display:flex;align-items:center;gap:9px}
+.attr .an{width:34px;font-size:12px;font-weight:700;color:var(--t2)}
+.attr .at{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.attr .at i{display:block;height:100%;border-radius:99px;width:0;transition:width .4s}
+.attr .av{width:56px;text-align:right;font-size:13.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.attr .ad{width:50px;text-align:right;font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.syssum{display:flex;gap:8px;margin-bottom:14px}
+.syssum>div{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+.syssum .k{font-size:10px;color:var(--t3)}
+.syssum .v{font-size:16px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.syssum .v i{font-size:10px;font-style:normal;color:var(--t3);font-weight:600}
+.syssum .v.up{color:#16a34a}
+.syslog{border-top:1px solid var(--line);padding-top:11px}
+.slh{font-size:10px;color:var(--t3);letter-spacing:.12em;margin-bottom:7px}
+.sysrow{display:flex;gap:8px;font-size:11.5px;color:var(--t2);padding:4px 0;font-variant-numeric:tabular-nums}
+.sysrow .sn{width:64px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--t1);font-weight:600}
+.sysrow .sg{margin-left:auto;font-weight:700;color:#16a34a}
+.sysrow .sg.dim{color:var(--t3)}
+.sysnote{margin-top:12px;font-size:10px;color:var(--t3);line-height:1.65}
+html[data-theme="dark"] .syssum .v.up,html[data-theme="dark"] .sysrow .sg{color:#4ade80}
 /* toolbar */
 .toolbar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .tbtn{flex:1;min-width:110px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:12px;padding:11px 8px;font-size:13px;font-weight:600;cursor:pointer}
@@ -284,6 +324,15 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     <div class="gtrack"><i id="goalFill"></i></div>
   </div>
 
+  <div class="sysbar" id="sysBar" role="button" tabindex="0" aria-label="打开系统面板">
+    <div class="slv" id="sysLv">Lv.1</div>
+    <div class="sinfo">
+      <div class="sk" id="sysSum">总属性 5.00 · 今日 +0.000</div>
+      <div class="sv" id="sysTitle">尚未觉醒</div>
+    </div>
+    <div class="schev">›</div>
+  </div>
+
   <div class="toolbar">
     <button class="tbtn" id="restBtn">⏱ 组间休息</button>
     <button class="tbtn add" id="addBtn">＋ 添加动作</button>
@@ -378,6 +427,34 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
       <button id="cancelAdd">取消</button>
       <button class="primary" id="confirmAdd">添加</button>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="sysModal">
+  <div class="mbox sysbox">
+    <div class="syshead"><span>系 统 面 板</span><span class="systag">本机计算 · 娱乐向</span></div>
+    <div class="lvrow">
+      <div class="lvnum" id="sysLvBig">1<small>级</small></div>
+      <div class="xp">
+        <div class="xprow"><span>距下一级</span><span id="sysXpText">0.00 / 2.00</span></div>
+        <div class="xptrack"><i id="sysXpFill"></i></div>
+      </div>
+    </div>
+    <div class="attrs" id="sysAttrs"></div>
+    <div class="syssum">
+      <div><div class="k">今日综合</div><div class="v" id="sysScore">0<i> 分</i></div></div>
+      <div><div class="k">今日增幅</div><div class="v up" id="sysToday">+0.000</div></div>
+      <div><div class="k">连续打卡</div><div class="v" id="sysStreak">0<i> 天</i></div></div>
+    </div>
+    <div class="syslog">
+      <div class="slh">今 日 结 算</div>
+      <div id="sysLogList"></div>
+    </div>
+    <div class="sysnote">
+      每天先按全部动作算综合完成度，只产生一份总增幅（满分 +0.035），再按各动作的完成比例分到属性；超额部分不计。<br>
+      属性由历史记录实时算出，不额外存储；没练的日子不增长，也不扣减。
+    </div>
+    <div class="mbtns"><button id="sysClose" class="primary">关闭</button></div>
   </div>
 </div>
 
@@ -520,6 +597,7 @@ function vibrate(pattern){
 
 /* ===== 渲染主列表 ===== */
 function renderList(){
+  renderSys();
   const date = currentDate;
   const d = new Date(date+'T00:00:00');
   const today = todayStr();
@@ -1167,9 +1245,143 @@ if('serviceWorker' in navigator){
   });
 }
 
+/* ===== 系统面板 ===== */
+const ATTR_DEFS = [
+  {k:'str',  name:'力量', color:'#ff6b3d'},
+  {k:'end',  name:'耐力', color:'#22c55e'},
+  {k:'spd',  name:'速度', color:'#3b82f6'},
+  {k:'core', name:'核心', color:'#a855f7'},
+  {k:'wil',  name:'意志', color:'#eab308'}
+];
+const ATTR_BY_ID = { sq:['str'], wt:['str'], yl:['str'], yts:['str','end'], pb:['core'], pa:['spd','end'] };
+const ATTR_BY_UNIT = { '组':['str'], '次':['end'], '分钟':['core'], '公里':['spd'] };
+const DAY_GAIN = 0.035;
+
+function attrsOf(ex){ return ATTR_BY_ID[ex.id] || ATTR_BY_UNIT[ex.unit] || ['str']; }
+
+function hasRecord(date){
+  const d = store.days[date];
+  if(!d) return false;
+  return visibleExercises().some(e=> (d[e.id]||0) > 0);
+}
+
+function computeAttributes(){
+  const vis = visibleExercises();
+  const attrs = {str:1, end:1, spd:1, core:1, wil:1};
+  const perDay = [];
+  const todayKey = todayStr();
+  let today = null;
+
+  Object.keys(store.days).sort().forEach(date=>{
+    const d = store.days[date] || {};
+    let numer = 0, denom = 0, recorded = 0;
+    const contrib = [];
+    vis.forEach(ex=>{
+      const c = d[ex.id] || 0;
+      const t = ex.target || 0;
+      if(c > 0) recorded++;
+      if(t > 0){
+        denom += t;
+        if(c > 0){
+          const m = Math.min(c, t);
+          numer += m;
+          contrib.push({ex, units:m});
+        }
+      }
+    });
+    if(!recorded) return;
+
+    const C = denom > 0 ? Math.min(1, numer / denom) : (vis.length ? Math.min(1, recorded / vis.length) : 0);
+    const g = DAY_GAIN * C;
+    const gains = {str:0, end:0, spd:0, core:0, wil:0};
+    let pool = g;
+    if(g > 0 && C >= 0.7){ gains.wil = g * 0.1; pool = g * 0.9; }
+    const items = [];
+    if(numer > 0){
+      contrib.forEach(({ex, units})=>{
+        const share = units / numer;
+        const list = attrsOf(ex);
+        list.forEach(k=>{ gains[k] += pool * share / list.length; });
+        items.push({ name: ex.name, text: units + ex.unit, gain: pool * share });
+      });
+    } else if(g > 0){
+      gains.wil += pool;
+    }
+    Object.keys(attrs).forEach(k=>{ attrs[k] += gains[k]; });
+    const rec = { date, C, g, gains, items };
+    perDay.push(rec);
+    if(date === todayKey) today = rec;
+  });
+
+  const total = ATTR_DEFS.reduce((s,a)=> s + attrs[a.k], 0);
+  let lvl = 1, need = 0.5, prog = total - 5;
+  while(prog >= need && lvl < 99){ prog -= need; lvl++; need = 0.5 + 0.25 * (lvl - 1); }
+
+  let streak = 0;
+  for(let i = 0; i < 3650; i++){
+    if(hasRecord(addDays(todayKey, -i))) streak++;
+    else if(i === 0) continue;
+    else break;
+  }
+
+  let best = ATTR_DEFS[0];
+  ATTR_DEFS.forEach(a=>{ if(attrs[a.k] > attrs[best.k]) best = a; });
+  const names = {str:'钢铁', end:'铁肺', spd:'疾风', core:'磐石', wil:'不屈'};
+  let title = names[best.k] + ' · ' + best.name + '型';
+  if(streak >= 100) title = '苦行 III · ' + title;
+  else if(streak >= 30) title = '苦行 II · ' + title;
+  else if(streak >= 7) title = '苦行 · ' + title;
+
+  const week = perDay.filter(r=> r.date >= addDays(todayKey, -6)).reduce((s,r)=> s + r.g, 0);
+  return { attrs, total, lvl, prog, need, streak, title, today, week };
+}
+
+function renderSys(){
+  const r = computeAttributes();
+  $('sysLv').textContent = 'Lv.' + r.lvl;
+  $('sysSum').textContent = '总属性 ' + r.total.toFixed(2) + ' · 今日 +' + (r.today ? r.today.g : 0).toFixed(3);
+  $('sysTitle').textContent = r.title;
+}
+
+function openSys(){
+  const r = computeAttributes();
+  $('sysLvBig').innerHTML = r.lvl + '<small>级</small>';
+  $('sysXpText').textContent = r.prog.toFixed(2) + ' / ' + r.need.toFixed(2);
+  $('sysXpFill').style.width = Math.max(0, Math.min(100, r.prog / r.need * 100)) + '%';
+
+  const maxV = Math.max.apply(null, ATTR_DEFS.map(a=> r.attrs[a.k]));
+  $('sysAttrs').innerHTML = ATTR_DEFS.map(a=>{
+    const v = r.attrs[a.k];
+    const d = r.today ? r.today.gains[a.k] : 0;
+    const w = Math.min(100, Math.max(3, v / 5 * 100));
+    return '<div class="attr"><div class="an">' + a.name + '</div>'
+      + '<div class="at"><i style="width:' + w.toFixed(1) + '%;background:' + a.color + '"></i></div>'
+      + '<div class="av">' + v.toFixed(2) + '</div>'
+      + '<div class="ad" style="color:' + (d > 0 ? a.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(3) : '+0.000') + '</div></div>';
+  }).join('');
+
+  $('sysScore').innerHTML = Math.round((r.today ? r.today.C : 0) * 100) + '<i> 分</i>';
+  $('sysToday').textContent = '+' + (r.today ? r.today.g : 0).toFixed(3);
+  $('sysStreak').innerHTML = r.streak + '<i> 天</i>';
+
+  const rows = r.today ? r.today.items.slice() : [];
+  if(r.today && r.today.gains.wil > 0) rows.push({ name:'意志', text:'坚持', gain: r.today.gains.wil });
+  $('sysLogList').innerHTML = rows.length
+    ? rows.map(it=> '<div class="sysrow"><span class="sn">' + esc(it.name) + '</span><span>' + esc(it.text) + '</span>'
+        + '<span class="sg' + (it.gain > 0 ? '' : ' dim') + '">' + (it.gain > 0 ? '+' + it.gain.toFixed(4) : '+0.0000') + '</span></div>').join('')
+    : '<div class="sysrow"><span class="sn" style="color:var(--t3);font-weight:400">今天还没有记录</span></div>';
+
+  $('sysModal').classList.add('show');
+}
+
+$('sysBar').addEventListener('click', openSys);
+$('sysBar').addEventListener('keydown', e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openSys(); } });
+$('sysClose').addEventListener('click', ()=> $('sysModal').classList.remove('show'));
+$('sysModal').addEventListener('click', e=>{ if(e.target.id === 'sysModal') $('sysModal').classList.remove('show'); });
+
 /* ===== 弹层打开时锁住背景 ===== */
 (function lockBackground(){
-  const ids = ['numModal','exModal','addModal','sheet'];
+  const ids = ['numModal','exModal','addModal','sheet','sysModal'];
   let lockedY = 0;
   const anyOpen = ()=> ids.some(id=>{
     const el = document.getElementById(id);
