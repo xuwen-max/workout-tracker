@@ -178,6 +178,7 @@ html[data-theme="light"] .calcell.lv2{color:#7a3200}
 .restbar .rv{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--acc);line-height:1.1}
 .restbar .rbtn{flex:none;background:var(--card);border:1px solid var(--line);color:var(--t1);border-radius:11px;padding:10px 13px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;font-family:inherit;line-height:1}
 .restbar .rbtn:active{transform:scale(.95)}
+.restbar .rbtn:disabled{opacity:.32;cursor:default;transform:none}
 .restbar .rbtn.ghost{background:transparent;color:var(--t2)}
 .restbar .rprog{position:absolute;left:0;right:0;top:0;height:3px;background:var(--line)}
 .restbar .rprog i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left center}
@@ -264,7 +265,7 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
   <div class="summary">
     <div class="sumbox"><div class="num" id="totalCount">0</div><div class="lbl">今日动作</div></div>
     <div class="sumbox"><div class="num" id="actCount">0</div><div class="lbl">今日达标</div></div>
-    <div class="sumbox hl"><div class="num" id="weekCount">0</div><div class="lbl">近 7 天打卡</div></div>
+    <div class="sumbox hl"><div class="num" id="weekCount">0</div><div class="lbl">累计打卡</div></div>
   </div>
 
   <div class="goalbar" id="goalBar">
@@ -273,8 +274,7 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
   </div>
 
   <div class="toolbar">
-    <button class="tbtn" id="clearBtn">清空当日</button>
-    <button class="tbtn" id="copyBtn">复制昨日计划</button>
+    <button class="tbtn" id="restBtn">⏱ 组间休息</button>
     <button class="tbtn add" id="addBtn">＋ 添加动作</button>
   </div>
 
@@ -364,23 +364,10 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     <div class="shh">设置<button id="sheetClose" aria-label="关闭">✕</button></div>
 
     <div class="srow">
-      <div class="grow"><div class="st">组间休息计时</div><div class="ss">点「＋」后自动倒计时</div></div>
-      <label class="switch"><input type="checkbox" id="restSwitch"><i></i></label>
-    </div>
-    <div class="srow">
-      <div class="grow"><div class="st">休息时长</div></div>
+      <div class="grow"><div class="st">休息时长</div><div class="ss">点首页「⏱ 组间休息」开始计时</div></div>
       <div class="chips" id="restChips">
         <button data-s="60">60 秒</button><button data-s="90">90 秒</button><button data-s="120">120 秒</button>
       </div>
-    </div>
-
-    <div class="srow">
-      <div class="grow"><div class="st">每日提醒</div><div class="ss">应用在后台运行时弹通知；完全关闭后不会提醒</div></div>
-      <label class="switch"><input type="checkbox" id="remindSwitch"><i></i></label>
-    </div>
-    <div class="srow">
-      <div class="grow"><div class="st">提醒时间</div></div>
-      <input type="time" id="remindTime">
     </div>
 
     <div class="srow">
@@ -528,11 +515,9 @@ function renderList(){
   hitEl.textContent = withTarget>0 ? (reached + '/' + withTarget) : '—';
   hitEl.classList.toggle('small', withTarget>0);
 
-  let weekDays=0;
-  for(let i=0;i<7;i++){
-    if(dayTotal(addDays(date, -i))>0) weekDays++;
-  }
-  $('weekCount').textContent = weekDays;
+  // 累计打卡：所有有记录的天数
+  const totalDays = Object.keys(store.days).filter(k=>dayTotal(k)>0).length;
+  $('weekCount').textContent = totalDays;
 
   // 总体目标进度
   const gb = $('goalBar');
@@ -591,7 +576,6 @@ exList.addEventListener('click', e=>{
     const id = plus.dataset.id;
     setCount(id, currentDate, getCount(id,currentDate)+1);
     renderList(); renderCal(); renderDay();
-    startRest();
   } else if(minus){
     const id = minus.dataset.id;
     const cur = getCount(id,currentDate);
@@ -693,32 +677,6 @@ $('nextBtn').addEventListener('click', ()=> setDate(addDays(currentDate,1), true
 $('homeBtn').addEventListener('click', ()=> setDate(todayStr(), true));
 
 /* ===== 清空 / 复制 ===== */
-$('clearBtn').addEventListener('click', ()=>{
-  if(!confirm('确定清空 '+dateLabel(currentDate)+' 的所有计数？')) return;
-  store.days[currentDate]={};
-  save(); renderList(); renderCal(); renderDay();
-  showToast('已清空当日');
-});
-$('copyBtn').addEventListener('click', ()=>{
-  const yes = addDays(currentDate,-1);
-  const src = store.days[yes]||{};
-  const srcIds = Object.keys(src).filter(k=>src[k]>0);
-  if(srcIds.length===0){ showToast('昨日没有记录可复制'); return; }
-  const cur = store.days[currentDate]||{};
-  const curIds = Object.keys(cur).filter(k=>cur[k]>0);
-  // 今天已经和昨天一模一样，就别重复“复制”了
-  if(curIds.length===srcIds.length && srcIds.every(k=>(cur[k]||0)===src[k])){
-    showToast('今天已经是昨天的数据了');
-    return;
-  }
-  if(curIds.length>0 && !confirm('会用昨天的记录覆盖今天已有的数据，确定吗？')) return;
-  // 覆盖而不是累加：反复点结果不变
-  store.days[currentDate] = {};
-  srcIds.forEach(k=>{ store.days[currentDate][k] = src[k]; });
-  save(); renderList(); renderCal(); renderDay();
-  showToast('已按昨日记录覆盖今日');
-});
-
 /* ===== 添加动作 ===== */
 const addForm = $('addForm');
 $('addBtn').addEventListener('click', ()=>{
@@ -847,12 +805,13 @@ function renderDay(){
 }
 
 /* ===== 组间休息计时 ===== */
-let restTimer = null, restEndAt = 0, restTotal = 0;
+let restTimer = null, restEndAt = 0, restTotal = 0, restExtended = false;
 function startRest(){
-  const cfg = store.settings.rest;
-  if(!cfg.enabled) return;
-  restTotal = cfg.seconds*1000;
+  restTotal = (store.settings.rest.seconds || 90) * 1000;
   restEndAt = Date.now() + restTotal;
+  restExtended = false;
+  const add = $('restAdd');
+  add.disabled = false; add.classList.remove('used');
   document.body.classList.add('resting');
   $('restBar').classList.add('show');
   tickRest();
@@ -878,11 +837,17 @@ function tickRest(){
 }
 $('restSkip').addEventListener('click', stopRest);
 $('restAdd').addEventListener('click', ()=>{
-  if(!restTimer) return;
+  if(!restTimer || restExtended) return;
+  restExtended = true;
   restEndAt += 30000;
   restTotal += 30000;
+  const b = $('restAdd');
+  b.disabled = true; b.classList.add('used');
+  showToast('每次休息只能加时一次');
   tickRest();
 });
+// 首页按钮：手动开始一次休息
+$('restBtn').addEventListener('click', startRest);
 
 /* ===== 设置面板 ===== */
 function openSheet(){ $('sheet').classList.add('show'); syncSettings(); }
@@ -893,111 +858,15 @@ $('sheet').addEventListener('click', e=>{ if(e.target.id==='sheet') closeSheet()
 
 function syncSettings(){
   const s = store.settings;
-  $('restSwitch').checked = !!s.rest.enabled;
-  $('remindSwitch').checked = !!s.remind.enabled;
-  $('remindTime').value = s.remind.time;
   document.querySelectorAll('#restChips button').forEach(b=>{
     b.classList.toggle('on', Number(b.dataset.s)===s.rest.seconds);
   });
 }
-$('restSwitch').addEventListener('change', e=>{
-  store.settings.rest.enabled = e.target.checked; save();
-  if(!e.target.checked){ stopRest(); }
-});
 $('restChips').addEventListener('click', e=>{
   const b = e.target.closest('button[data-s]');
   if(!b) return;
   store.settings.rest.seconds = Number(b.dataset.s);
   save(); syncSettings();
-});
-$('remindTime').addEventListener('change', e=>{
-  store.settings.remind.time = e.target.value || '20:00';
-  save(); scheduleRemind();
-});
-$('remindSwitch').addEventListener('change', async e=>{
-  if(e.target.checked){
-    const ok = await enableRemind();
-    if(!ok){ e.target.checked = false; return; }
-  }else{
-    store.settings.remind.enabled = false; save();
-    clearTimeout(remindTimer);
-  }
-  syncSettings();
-});
-
-/* ===== 每日提醒 ===== */
-let remindTimer = null;
-async function enableRemind(){
-  if(!('Notification' in window)){
-    showToast('这个浏览器不支持通知');
-    return false;
-  }
-  let perm = Notification.permission;
-  if(perm === 'default'){
-    try{ perm = await Notification.requestPermission(); }catch(e){ perm = 'denied'; }
-  }
-  if(perm !== 'granted'){
-    showToast('没拿到通知权限，去系统设置里允许本应用通知');
-    return false;
-  }
-  store.settings.remind.enabled = true;
-  save(); scheduleRemind();
-  showToast('已开启，每天 ' + store.settings.remind.time + ' 提醒');
-  return true;
-}
-function scheduleRemind(){
-  clearTimeout(remindTimer);
-  remindTimer = null;
-  const s = store.settings.remind;
-  if(!s.enabled) return;
-  const parts = (s.time||'20:00').split(':');
-  const hh = Number(parts[0]), mm = Number(parts[1]);
-  const now = new Date();
-  let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
-  if(target.getTime() <= now.getTime()) target = new Date(target.getTime() + 86400000);
-  const wait = target.getTime() - now.getTime();
-  if(wait > 2147483000) return;
-  remindTimer = setTimeout(fireRemind, wait);
-}
-function fireRemind(){
-  const s = store.settings.remind;
-  const today = todayStr();
-  if(s.last !== today){
-    s.last = today; save();
-    notify('该记录今天的锻炼了', '点开记一笔，别断了');
-    vibrate([160,80,160]);
-  }
-  scheduleRemind();
-}
-function notify(title, body){
-  const s = store.settings.remind;
-  if(!s.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = {body, icon:'./icons/icon-192.png', badge:'./icons/icon-192.png', tag:'workout-daily', renotify:true};
-  if(navigator.serviceWorker){
-    navigator.serviceWorker.getRegistration().then(reg=>{
-      if(reg && reg.showNotification) reg.showNotification(title, opts);
-      else try{ new Notification(title, opts); }catch(e){}
-    }).catch(()=>{ try{ new Notification(title, opts); }catch(e){} });
-  }else{
-    try{ new Notification(title, opts); }catch(e){}
-  }
-}
-function catchUpRemind(){
-  const s = store.settings.remind;
-  if(!s.enabled) return;
-  const today = todayStr();
-  if(s.last === today) return;
-  if(dayTotal(today) > 0) return;
-  const now = new Date();
-  const parts = (s.time||'20:00').split(':');
-  const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(parts[0]), Number(parts[1]), 0, 0);
-  if(now.getTime() >= due.getTime()){
-    s.last = today; save();
-    notify('该记录今天的锻炼了', '今天还一条记录都没有');
-  }
-}
-document.addEventListener('visibilitychange', ()=>{
-  if(document.visibilityState === 'visible') catchUpRemind();
 });
 
 /* ===== 备份 ===== */
@@ -1092,8 +961,6 @@ renderList();
 renderCal();
 renderDay();
 syncSettings();
-scheduleRemind();
-setTimeout(catchUpRemind, 1200);
 </script>
 </body>
 </html>
