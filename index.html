@@ -607,7 +607,7 @@ function hiddenOn(ex, date){
 }
 /* 恢复：只把“当前这段隐藏”在今天就结束，之前的日子继续算隐藏 */
 function restoreExercise(ex){
-  const today = todayStr();
+  const today = typeof currentDate === 'string' ? currentDate : todayStr();
   const rs = hiddenRanges(ex);
   const open = rs.find(r=> !r.to);
   if(open){
@@ -752,7 +752,8 @@ function renderList(){
 
   // 列表下方直接给出隐藏动作的恢复入口，不用翻设置
   const hb = $('hidBar');
-  const hid = store.exercises.filter(x=>isHiddenNow(x));
+  // 只看“当前查看的这一天”，28 号隐藏的动作在 27 号不该冒出来
+  const hid = store.exercises.filter(x=>hiddenOn(x, currentDate));
   if(hid.length){
     hb.style.display = 'flex';
     hb.innerHTML = '<span>已隐藏 ' + hid.length + ' 个：</span>' +
@@ -794,8 +795,8 @@ exList.addEventListener('click', e=>{
     if(!ex) return;
     if(confirm(`从列表隐藏「${ex.name}」？\n历史记录会保留，列表下方和设置里都能恢复。`)){
       ex.hidden = true;
-      ex.hiddenAt = todayStr();
-      if(!isHiddenNow(ex)) hiddenRanges(ex).push({ from: todayStr(), to: null });
+      ex.hiddenAt = currentDate || todayStr();
+      if(!hiddenOn(ex, ex.hiddenAt)) hiddenRanges(ex).push({ from: ex.hiddenAt, to: null });
       save(); renderList(); renderCal(); renderDay(); syncSettings();
       showToast('已隐藏，列表下方可恢复');
     }
@@ -878,8 +879,8 @@ $('exHide').addEventListener('click', ()=>{
   const ex = store.exercises.find(x=>x.id===editingExId);
   if(!ex) return;
   ex.hidden = true;
-  ex.hiddenAt = todayStr();
-  if(!isHiddenNow(ex)) hiddenRanges(ex).push({ from: todayStr(), to: null });
+  ex.hiddenAt = currentDate || todayStr();
+  if(!hiddenOn(ex, ex.hiddenAt)) hiddenRanges(ex).push({ from: ex.hiddenAt, to: null });
   save();
   $('exModal').classList.remove('show'); editingExId = null;
   renderList(); renderCal(); renderDay(); syncSettings();
@@ -928,7 +929,7 @@ function setDate(d, syncCal){
   currentDate = d;
   if(syncCal) calMonth = d.slice(0,7);
   try { localStorage.setItem('workout_date', d); } catch(e){}
-  renderList(); renderCal(); renderDay();
+  renderList(); renderCal(); renderDay(); syncSettings();
 }
 $('prevBtn').addEventListener('click', ()=> setDate(addDays(currentDate,-1), true));
 $('nextBtn').addEventListener('click', ()=> setDate(addDays(currentDate,1), true));
@@ -1216,7 +1217,7 @@ function syncSettings(){
   document.querySelectorAll('#restChips button').forEach(b=>{
     b.classList.toggle('on', Number(b.dataset.s)===s.rest.seconds);
   });
-  const hid = store.exercises.filter(x=>isHiddenNow(x));
+  const hid = store.exercises.filter(x=>hiddenOn(x, currentDate));
   $('hidRow').style.display = hid.length ? 'flex' : 'none';
   $('hidList').innerHTML = hid.map(x=>`<span class="hiditem"><button class="hidchip" data-id="${x.id}">${esc(x.name)}</button><button class="hiddel" data-del="${x.id}" title="彻底删除" aria-label="彻底删除">✕</button></span>`).join('');
 }
