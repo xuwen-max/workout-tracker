@@ -238,6 +238,12 @@ body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .mfl{font-size:11px;color:var(--t3);margin:12px 0 5px}
+.selrow{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{background:var(--bg);border:1px solid var(--line);color:var(--t2);border-radius:999px;padding:7px 13px;font-size:12.5px;cursor:pointer;font-family:inherit}
+.pchip.sel{background:var(--acc);border-color:var(--acc);color:#1a1a1f;font-weight:700}
+.sysrow .st{color:var(--t3);font-size:12px;margin-right:6px}
+.sysrow .sp{font-size:10.5px;color:var(--t3);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-right:6px;white-space:nowrap}
+
 .mbtns{display:flex;gap:8px;margin-top:16px}
 .mbtns button{flex:1;border-radius:10px;padding:11px;font-size:14px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--t1);font-family:inherit}
 .mbtns button.primary{background:var(--acc);border-color:var(--acc);color:#1a1a1f;font-weight:700}
@@ -401,6 +407,8 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     <input id="exName" type="text" maxlength="12">
     <div class="mfl">目标值（0 表示不设目标）</div>
     <input id="exTarget" type="number" inputmode="numeric" min="0" max="9999">
+    <div class="mfl">练到的部位（可多选）</div>
+    <div class="selrow" id="exParts"></div>
     <div class="mops">
       <button id="exUp">↑ 上移</button>
       <button id="exDown">↓ 下移</button>
@@ -427,6 +435,8 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
     </div>
     <div class="mfl">目标值（0 表示不设目标）</div>
     <input id="newTarget" type="number" inputmode="numeric" min="0" max="9999" placeholder="例如 5">
+    <div class="mfl">练到的部位（可多选）</div>
+    <div class="selrow" id="newParts"></div>
     <div class="mbtns">
       <button id="cancelAdd">取消</button>
       <button class="primary" id="confirmAdd">添加</button>
@@ -455,8 +465,8 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
       <div id="sysLogList"></div>
     </div>
     <div class="sysnote">
-      每天先按全部动作算综合完成度，只产生一份总增幅（满分 +0.035），再按各动作的完成比例分到属性；超额部分不计。<br>
-      属性由历史记录实时算出，不额外存储；没练的日子不增长，也不扣减。
+      每个动作只加它练到的部位：先按全部动作算综合完成度，只产出一份总增幅（满分 +0.035），再按各动作的完成比例分到部位。<br>
+      部位值由历史记录实时算出，不额外存储；没练的日子不增长，也不会掉。
     </div>
     <div class="mbtns"><button id="sysClose" class="primary">关闭</button></div>
   </div>
@@ -582,6 +592,22 @@ let selectedUnit = '组';
 let calMonth = currentDate.slice(0,7);
 let toastTimer = null;
 let editingExId = null;
+let selParts = [];
+
+function buildPartChips(boxId, sel){
+  const box = $(boxId);
+  box.innerHTML = PART_DEFS.map(p=>
+    '<button type="button" class="pchip' + (sel.indexOf(p.k) >= 0 ? ' sel' : '') + '" data-k="' + p.k + '">' + p.name + '</button>'
+  ).join('');
+}
+function onChipTap(e){
+  const b = e.target.closest('.pchip');
+  if(!b) return;
+  const k = b.dataset.k;
+  const i = selParts.indexOf(k);
+  if(i >= 0) selParts.splice(i, 1); else selParts.push(k);
+  b.classList.toggle('sel', i < 0);
+}
 
 const $ = id => document.getElementById(id);
 const exList = $('exList');
@@ -767,6 +793,8 @@ function openExEditor(id){
   editingExId = id;
   $('exName').value = ex.name;
   $('exTarget').value = ex.target>0 ? ex.target : '';
+  selParts = partsOf(ex).slice();
+  buildPartChips('exParts', selParts);
   $('exModal').classList.add('show');
   setTimeout(()=>$('exName').focus(), 60);
 }
@@ -813,8 +841,10 @@ $('exOk').addEventListener('click', ()=>{
     return;
   }
   const tg = parseInt($('exTarget').value, 10);
+  if(!selParts.length){ showToast('至少选一个练到的部位'); return; }
   ex.name = nm;
   ex.target = (isNaN(tg)||tg<0) ? 0 : Math.min(9999, tg);
+  ex.parts = selParts.slice();
   save();
   $('exModal').classList.remove('show'); editingExId=null;
   renderList(); renderDay();
@@ -855,11 +885,15 @@ function resetAddForm(){
 }
 function openAddModal(){
   resetAddForm();
+  selParts = [];
+  buildPartChips('newParts', selParts);
   $('addModal').classList.add('show');
   setTimeout(()=>$('newName').focus(), 80);
 }
 function closeAddModal(){ $('addModal').classList.remove('show'); }
 $('addBtn').addEventListener('click', openAddModal);
+$('exParts').addEventListener('click', onChipTap);
+$('newParts').addEventListener('click', onChipTap);
 $('cancelAdd').addEventListener('click', closeAddModal);
 $('addModal').addEventListener('click', e=>{ if(e.target.id==='addModal') closeAddModal(); });
 $('unitRow').addEventListener('click', e=>{
@@ -884,7 +918,9 @@ $('confirmAdd').addEventListener('click', ()=>{
     return;
   }
   const tg = parseInt($('newTarget').value, 10);
+  if(!selParts.length){ showToast('至少选一个练到的部位'); return; }
   store.exercises.push({
+    parts: selParts.slice(),
     id:'ex_'+Date.now(), name, unit:selectedUnit,
     target:(isNaN(tg)||tg<0)?0:Math.min(9999,tg)
   });
@@ -1254,19 +1290,46 @@ if('serviceWorker' in navigator){
   });
 }
 
-/* ===== 系统面板 ===== */
-const ATTR_DEFS = [
-  {k:'str',  name:'力量', color:'#ff6b3d'},
-  {k:'end',  name:'耐力', color:'#22c55e'},
-  {k:'spd',  name:'速度', color:'#3b82f6'},
-  {k:'core', name:'核心', color:'#a855f7'},
-  {k:'wil',  name:'意志', color:'#eab308'}
+/* ===== 系统面板（按身体部位） ===== */
+const PART_DEFS = [
+  {k:'chest',    name:'胸',  color:'#ef4444'},
+  {k:'back',     name:'背',  color:'#3b82f6'},
+  {k:'shoulder', name:'肩',  color:'#f59e0b'},
+  {k:'arm',      name:'手臂', color:'#a855f7'},
+  {k:'core',     name:'核心', color:'#22c55e'},
+  {k:'leg',      name:'腿',  color:'#06b6d4'}
 ];
-const ATTR_BY_ID = { sq:['str'], wt:['str'], yl:['str'], yts:['str','end'], pb:['core'], pa:['spd','end'] };
-const ATTR_BY_UNIT = { '组':['str'], '次':['end'], '分钟':['core'], '公里':['spd'] };
+const PART_MAP = {};
+PART_DEFS.forEach(p=>{ PART_MAP[p.k] = p; });
+const PART_BY_ID = {
+  sq:['leg'], wt:['chest','shoulder','arm'], yl:['back','leg'],
+  yts:['back','arm'], pb:['core'], pa:['leg']
+};
+const PART_KEYWORDS = [
+  [/卧推|俯卧撑|飞鸟|夹胸|推胸|胸/, ['chest']],
+  [/引体|划船|下拉|硬拉|背|耸肩/, ['back']],
+  [/推举|侧平举|前平举|肩|上举/, ['shoulder']],
+  [/弯举|臂屈伸|下压|臂|腕/, ['arm']],
+  [/卷腹|平板|支撑|仰卧起坐|核心|俄罗斯|抬腿/, ['core']],
+  [/深蹲|腿|臀|弓步|提踵|跑|跳绳|单车|骑行|台阶/, ['leg']]
+];
+function guessParts(name){
+  const out = [];
+  PART_KEYWORDS.forEach(pair=>{
+    if(pair[0].test(name)) pair[1].forEach(k=>{ if(out.indexOf(k) < 0) out.push(k); });
+  });
+  return out;
+}
+function partsOf(ex){
+  if(Array.isArray(ex.parts) && ex.parts.length){
+    const ok = ex.parts.filter(k=> PART_MAP[k]);
+    if(ok.length) return ok;
+  }
+  if(PART_BY_ID[ex.id]) return PART_BY_ID[ex.id].slice();
+  return guessParts(ex.name || '');
+}
 const DAY_GAIN = 0.035;
-
-function attrsOf(ex){ return ATTR_BY_ID[ex.id] || ATTR_BY_UNIT[ex.unit] || ['str']; }
+const PART_TITLE = { chest:'钢铁胸膛', back:'虎背', shoulder:'宽肩', arm:'铁臂', core:'铁板腰', leg:'钢铁下肢' };
 
 function hasRecord(date){
   const d = store.days[date];
@@ -1274,56 +1337,63 @@ function hasRecord(date){
   return visibleExercises().some(e=> (d[e.id]||0) > 0);
 }
 
-function computeAttributes(){
+function computeParts(){
   const vis = visibleExercises();
-  const attrs = {str:1, end:1, spd:1, core:1, wil:1};
+  const vals = {};
+  PART_DEFS.forEach(p=>{ vals[p.k] = 1; });
   const perDay = [];
   const todayKey = todayStr();
   let today = null;
+  let unmapped = 0;
 
   Object.keys(store.days).sort().forEach(date=>{
     const d = store.days[date] || {};
-    let numer = 0, denom = 0, recorded = 0;
+    let numer = 0, denom = 0, recorded = 0, mappedVisible = 0;
     const contrib = [];
     vis.forEach(ex=>{
+      const ps = partsOf(ex);
       const c = d[ex.id] || 0;
       const t = ex.target || 0;
       if(c > 0) recorded++;
+      if(!ps.length){ if(c > 0) unmapped++; return; }
+      mappedVisible++;
       if(t > 0){
         denom += t;
         if(c > 0){
           const m = Math.min(c, t);
           numer += m;
-          contrib.push({ex, units:m});
+          contrib.push({ ex, units: m, parts: ps });
         }
       }
     });
     if(!recorded) return;
 
-    const C = denom > 0 ? Math.min(1, numer / denom) : (vis.length ? Math.min(1, recorded / vis.length) : 0);
+    const C = denom > 0
+      ? Math.min(1, numer / denom)
+      : (mappedVisible ? Math.min(1, contrib.length / mappedVisible) : 0);
     const g = DAY_GAIN * C;
-    const gains = {str:0, end:0, spd:0, core:0, wil:0};
-    let pool = g;
-    if(g > 0 && C >= 0.7){ gains.wil = g * 0.1; pool = g * 0.9; }
+    const gains = {};
+    PART_DEFS.forEach(p=>{ gains[p.k] = 0; });
+
     const items = [];
     if(numer > 0){
-      contrib.forEach(({ex, units})=>{
-        const share = units / numer;
-        const list = attrsOf(ex);
-        list.forEach(k=>{ gains[k] += pool * share / list.length; });
-        items.push({ name: ex.name, text: units + ex.unit, gain: pool * share });
+      contrib.forEach(c=>{
+        const share = c.units / numer;
+        const gi = g * share;
+        c.parts.forEach(k=>{ gains[k] += gi / c.parts.length; });
+        items.push({ name: c.ex.name, text: c.units + c.ex.unit, gain: gi, parts: c.parts });
       });
-    } else if(g > 0){
-      gains.wil += pool;
     }
-    Object.keys(attrs).forEach(k=>{ attrs[k] += gains[k]; });
+    PART_DEFS.forEach(p=>{ vals[p.k] += gains[p.k]; });
     const rec = { date, C, g, gains, items };
     perDay.push(rec);
     if(date === todayKey) today = rec;
   });
 
-  const total = ATTR_DEFS.reduce((s,a)=> s + attrs[a.k], 0);
-  let lvl = 1, need = 0.5, prog = total - 5;
+  let total = 0;
+  PART_DEFS.forEach(p=>{ total += vals[p.k]; });
+
+  let lvl = 1, need = 0.5, prog = total - 6;
   while(prog >= need && lvl < 99){ prog -= need; lvl++; need = 0.5 + 0.25 * (lvl - 1); }
 
   let streak = 0;
@@ -1333,40 +1403,38 @@ function computeAttributes(){
     else break;
   }
 
-  let best = ATTR_DEFS[0];
-  ATTR_DEFS.forEach(a=>{ if(attrs[a.k] > attrs[best.k]) best = a; });
-  const names = {str:'钢铁', end:'铁肺', spd:'疾风', core:'磐石', wil:'不屈'};
-  let title = names[best.k] + ' · ' + best.name + '型';
+  let best = PART_DEFS[0];
+  PART_DEFS.forEach(p=>{ if(vals[p.k] > vals[best.k]) best = p; });
+  let title = PART_TITLE[best.k];
   if(streak >= 100) title = '苦行 III · ' + title;
   else if(streak >= 30) title = '苦行 II · ' + title;
   else if(streak >= 7) title = '苦行 · ' + title;
 
   const week = perDay.filter(r=> r.date >= addDays(todayKey, -6)).reduce((s,r)=> s + r.g, 0);
-  return { attrs, total, lvl, prog, need, streak, title, today, week };
+  return { vals, total, lvl, prog, need, streak, title, today, week, unmapped };
 }
 
 function renderSys(){
-  const r = computeAttributes();
+  const r = computeParts();
   $('sysLv').textContent = 'Lv.' + r.lvl;
-  $('sysSum').textContent = '总属性 ' + r.total.toFixed(2) + ' · 今日 +' + (r.today ? r.today.g : 0).toFixed(3);
+  $('sysSum').textContent = '总部位 ' + r.total.toFixed(2) + ' · 今日 +' + (r.today ? r.today.g : 0).toFixed(3);
   $('sysTitle').textContent = r.title;
 }
 
 function openSys(){
-  const r = computeAttributes();
+  const r = computeParts();
   $('sysLvBig').innerHTML = r.lvl + '<small>级</small>';
   $('sysXpText').textContent = r.prog.toFixed(2) + ' / ' + r.need.toFixed(2);
   $('sysXpFill').style.width = Math.max(0, Math.min(100, r.prog / r.need * 100)) + '%';
 
-  const maxV = Math.max.apply(null, ATTR_DEFS.map(a=> r.attrs[a.k]));
-  $('sysAttrs').innerHTML = ATTR_DEFS.map(a=>{
-    const v = r.attrs[a.k];
-    const d = r.today ? r.today.gains[a.k] : 0;
+  $('sysAttrs').innerHTML = PART_DEFS.map(p=>{
+    const v = r.vals[p.k];
+    const d = r.today ? r.today.gains[p.k] : 0;
     const w = Math.min(100, Math.max(3, v / 5 * 100));
-    return '<div class="attr"><div class="an">' + a.name + '</div>'
-      + '<div class="at"><i style="width:' + w.toFixed(1) + '%;background:' + a.color + '"></i></div>'
+    return '<div class="attr"><div class="an">' + p.name + '</div>'
+      + '<div class="at"><i style="width:' + w.toFixed(1) + '%;background:' + p.color + '"></i></div>'
       + '<div class="av">' + v.toFixed(2) + '</div>'
-      + '<div class="ad" style="color:' + (d > 0 ? a.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(3) : '+0.000') + '</div></div>';
+      + '<div class="ad" style="color:' + (d > 0 ? p.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(3) : '+0.000') + '</div></div>';
   }).join('');
 
   $('sysScore').innerHTML = Math.round((r.today ? r.today.C : 0) * 100) + '<i> 分</i>';
@@ -1374,10 +1442,17 @@ function openSys(){
   $('sysStreak').innerHTML = r.streak + '<i> 天</i>';
 
   const rows = r.today ? r.today.items.slice() : [];
-  if(r.today && r.today.gains.wil > 0) rows.push({ name:'意志', text:'坚持', gain: r.today.gains.wil });
-  $('sysLogList').innerHTML = rows.length
-    ? rows.map(it=> '<div class="sysrow"><span class="sn">' + esc(it.name) + '</span><span>' + esc(it.text) + '</span>'
-        + '<span class="sg' + (it.gain > 0 ? '' : ' dim') + '">' + (it.gain > 0 ? '+' + it.gain.toFixed(4) : '+0.0000') + '</span></div>').join('')
+  const list = rows.map(it=>{
+    const ps = it.parts.map(k=> PART_MAP[k].name).join('·');
+    return '<div class="sysrow"><span class="sn">' + esc(it.name) + '</span>'
+      + '<span class="st">' + esc(it.text) + '</span>'
+      + '<span class="sp">' + esc(ps) + '</span>'
+      + '<span class="sg' + (it.gain > 0 ? '' : ' dim') + '">' + (it.gain > 0 ? '+' + it.gain.toFixed(4) : '+0.0000') + '</span></div>';
+  });
+  if(r.unmapped > 0){
+    list.push('<div class="sysrow"><span class="sn" style="color:var(--t3);font-weight:400">有 ' + r.unmapped + ' 个动作没设部位，没算进去</span></div>');
+  }
+  $('sysLogList').innerHTML = list.length ? list.join('')
     : '<div class="sysrow"><span class="sn" style="color:var(--t3);font-weight:400">今天还没有记录</span></div>';
 
   $('sysModal').classList.add('show');
