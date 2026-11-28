@@ -121,6 +121,10 @@ header{position:sticky;top:0;z-index:20;background:var(--hdr);backdrop-filter:bl
 .sysrow .sn{width:64px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--t1);font-weight:600}
 .sysrow .sg{margin-left:auto;font-weight:700;color:#16a34a}
 .sysrow .sg.dim{color:var(--t3)}
+.sysbase{margin:10px 0 4px;font-size:11px;color:var(--t3);line-height:1.5}
+.sysrow .st{color:var(--t3);font-size:12px;width:52px;flex:none;text-align:right;margin-right:8px}
+.sysrow .spbox{display:flex;gap:4px;flex:none;margin-right:8px}
+.sysrow .sp{font-style:normal;font-size:10px;border:1px solid var(--line);border-radius:999px;padding:1px 6px}
 .sysnote{margin-top:12px;font-size:10px;color:var(--t3);line-height:1.65}
 html[data-theme="dark"] .syssum .v.up,html[data-theme="dark"] .sysrow .sg{color:#4ade80}
 /* toolbar */
@@ -283,6 +287,14 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
   transition:background-color .25s ease,border-color .25s ease,color .25s ease;
 }
 .sumbox,.excard,.hist,.addform,.goalbar,.cal{box-shadow:var(--shadow)}
+
+.sysrow{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--t2);padding:5px 0;font-variant-numeric:tabular-nums}
+.sysrow .sn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--t1);font-weight:600;font-size:13px;width:auto}
+.sysrow .st{flex:none;color:var(--t3);font-size:11.5px;margin:0;width:auto;text-align:left}
+.sysrow .spbox{display:flex;gap:3px;flex:none;margin:0}
+.sysrow .sp{font-size:9.5px;padding:1px 5px;margin:0;white-space:nowrap}
+.sysrow .sg{flex:none;width:56px;text-align:right;margin-left:auto;font-size:11.5px}
+.sysbase{margin:12px 0 2px;font-size:11px;color:var(--t3);line-height:1.5}
 </style>
 </head>
 <body>
@@ -455,6 +467,7 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
       </div>
     </div>
     <div class="attrs" id="sysAttrs"></div>
+    <div class="sysbase" id="sysBase"></div>
     <div class="syssum">
       <div><div class="k">今日综合</div><div class="v" id="sysScore">0<i> 分</i></div></div>
       <div><div class="k">今日增幅</div><div class="v up" id="sysToday">+0.000</div></div>
@@ -465,8 +478,9 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);color:var(--t
       <div id="sysLogList"></div>
     </div>
     <div class="sysnote">
-      每个动作只加它练到的部位：先按全部动作算综合完成度，只产出一份总增幅（满分 +0.035），再按各动作的完成比例分到部位。<br>
-      部位值由历史记录实时算出，不额外存储；没练的日子不增长，也不会掉。
+      1.00 = 正常成年男性平均水平，0.75 = 亚健康起点，1.75 = 普通人长期训练的天花板。<br>
+      某个部位当天练满自己的目标，才按当天完成度给一次增量；越接近天花板增速越慢，所以练几天不会飙过 1.00。<br>
+      部位值按历史记录逐日推算，不额外存储；没练的日子不涨也不掉。
     </div>
     <div class="mbtns"><button id="sysClose" class="primary">关闭</button></div>
   </div>
@@ -1290,169 +1304,192 @@ if('serviceWorker' in navigator){
   });
 }
 
-/* ===== 系统面板（按身体部位） ===== */
+/* ===== 系统面板（按身体部位，写实增长） ===== */
 const PART_DEFS = [
-  {k:'chest',    name:'胸',  color:'#ef4444'},
-  {k:'back',     name:'背',  color:'#3b82f6'},
-  {k:'shoulder', name:'肩',  color:'#f59e0b'},
+  {k:'chest',    name:'胸',   color:'#ef4444'},
+  {k:'back',     name:'背',   color:'#3b82f6'},
+  {k:'shoulder', name:'肩',   color:'#f59e0b'},
   {k:'arm',      name:'手臂', color:'#a855f7'},
   {k:'core',     name:'核心', color:'#22c55e'},
-  {k:'leg',      name:'腿',  color:'#06b6d4'}
+  {k:'leg',      name:'腿',   color:'#06b6d4'}
 ];
 const PART_MAP = {};
 PART_DEFS.forEach(p=>{ PART_MAP[p.k] = p; });
-const PART_BY_ID = {
-  sq:['leg'], wt:['chest','shoulder','arm'], yl:['back','leg'],
-  yts:['back','arm'], pb:['core'], pa:['leg']
-};
+
+/* 1.00 = 正常成年男性平均水平；0.75 = 亚健康起点；1.75 = 普通人长期训练的理论天花板 */
+const PART_INIT = 0.75;
+const PART_NORMAL = 1.00;
+const PART_LIMIT = 1.75;
+/* 某部位「当天练满、且还在起点」时的理论增量：越接近天花板越小 */
+const PART_DAY_GAIN = 0.005;
+
+const PART_BY_ID = { sq:['leg'], wt:['chest','shoulder','arm'], yl:['back','leg'], yts:['back','arm'], pb:['core'], pa:['leg'] };
+const PART_KEYS_BY_NAME = { '胸':'chest', '背':'back', '肩':'shoulder', '手臂':'arm', '核心':'core', '腿':'leg' };
 const PART_KEYWORDS = [
-  [/卧推|俯卧撑|飞鸟|夹胸|推胸|胸/, ['chest']],
-  [/引体|划船|下拉|硬拉|背|耸肩/, ['back']],
-  [/推举|侧平举|前平举|肩|上举/, ['shoulder']],
-  [/弯举|臂屈伸|下压|臂|腕/, ['arm']],
-  [/卷腹|平板|支撑|仰卧起坐|核心|俄罗斯|抬腿/, ['core']],
-  [/深蹲|腿|臀|弓步|提踵|跑|跳绳|单车|骑行|台阶/, ['leg']]
+  ['胸',  /卧推|俯卧撑|飞鸟|夹胸|臂屈伸|双杠/],
+  ['背',  /引体|划船|下拉|硬拉|背/],
+  ['肩',  /推举|平举|面拉|侧平|前平|肩/],
+  ['手臂', /弯举|臂屈伸|下压|窄距|二头|三头|臂/],
+  ['核心', /平板|卷腹|举腿|仰卧起坐|旋转|核心|腹/],
+  ['腿',  /深蹲|弓步|腿举|提踵|跑|走|跳|单车|爬/]
 ];
+
 function guessParts(name){
   const out = [];
-  PART_KEYWORDS.forEach(pair=>{
-    if(pair[0].test(name)) pair[1].forEach(k=>{ if(out.indexOf(k) < 0) out.push(k); });
-  });
+  PART_KEYWORDS.forEach(pair=>{ if(pair[1].test(name)) out.push(PART_KEYS_BY_NAME[pair[0]]); });
   return out;
 }
 function partsOf(ex){
-  if(Array.isArray(ex.parts) && ex.parts.length){
-    const ok = ex.parts.filter(k=> PART_MAP[k]);
-    if(ok.length) return ok;
-  }
+  const own = Array.isArray(ex.parts) ? ex.parts.filter(k=> PART_MAP[k]) : [];
+  if(own.length) return own;
   if(PART_BY_ID[ex.id]) return PART_BY_ID[ex.id].slice();
-  return guessParts(ex.name || '');
+  const g = guessParts(ex.name);
+  return g.length ? g : ['leg'];
 }
-const DAY_GAIN = 0.035;
-const PART_TITLE = { chest:'钢铁胸膛', back:'虎背', shoulder:'宽肩', arm:'铁臂', core:'铁板腰', leg:'钢铁下肢' };
 
-function hasRecord(date){
-  const d = store.days[date];
-  if(!d) return false;
-  return visibleExercises().some(e=> (d[e.id]||0) > 0);
-}
+const PART_RANKS = [
+  [0.78, '亚健康'],
+  [0.88, '恢复期'],
+  [1.00, '接近正常'],
+  [1.10, '普通'],
+  [1.25, '良好'],
+  [1.45, '强壮'],
+  [1.70, '精壮'],
+  [99,   '巅峰']
+];
 
 function computeParts(){
   const vis = visibleExercises();
   const vals = {};
-  PART_DEFS.forEach(p=>{ vals[p.k] = 1; });
-  const perDay = [];
+  PART_DEFS.forEach(p=>{ vals[p.k] = PART_INIT; });
   const todayKey = todayStr();
+  const perDay = [];
   let today = null;
-  let unmapped = 0;
 
   Object.keys(store.days).sort().forEach(date=>{
     const d = store.days[date] || {};
-    let numer = 0, denom = 0, recorded = 0, mappedVisible = 0;
-    const contrib = [];
+    const frac = {}, cover = {};
+    PART_DEFS.forEach(p=>{ frac[p.k] = 0; cover[p.k] = []; });
+    let recorded = 0;
+
     vis.forEach(ex=>{
-      const ps = partsOf(ex);
       const c = d[ex.id] || 0;
+      if(c <= 0) return;
+      recorded++;
       const t = ex.target || 0;
-      if(c > 0) recorded++;
-      if(!ps.length){ if(c > 0) unmapped++; return; }
-      mappedVisible++;
-      if(t > 0){
-        denom += t;
-        if(c > 0){
-          const m = Math.min(c, t);
-          numer += m;
-          contrib.push({ ex, units: m, parts: ps });
-        }
-      }
+      if(t <= 0) return;
+      const f = Math.min(c, t) / t;
+      const m = Math.min(c, t);
+      partsOf(ex).forEach(k=>{
+        if(frac[k] === undefined) return;
+        if(f > frac[k]) frac[k] = f;
+        cover[k].push({ ex:ex, m:m });
+      });
     });
     if(!recorded) return;
 
-    const C = denom > 0
-      ? Math.min(1, numer / denom)
-      : (mappedVisible ? Math.min(1, contrib.length / mappedVisible) : 0);
-    const g = DAY_GAIN * C;
-    const gains = {};
-    PART_DEFS.forEach(p=>{ gains[p.k] = 0; });
+    const gains = {}, sumM = {};
+    PART_DEFS.forEach(p=>{ sumM[p.k] = cover[p.k].reduce((s,x)=> s + x.m, 0); });
+    PART_DEFS.forEach(p=>{
+      const v = vals[p.k];
+      const room = Math.max(0, (PART_LIMIT - v) / (PART_LIMIT - PART_INIT));
+      const g = PART_DAY_GAIN * frac[p.k] * room;
+      gains[p.k] = g;
+      vals[p.k] = v + g;
+    });
+
+    let sumF = 0, cntF = 0;
+    PART_DEFS.forEach(p=>{ if(cover[p.k].length){ sumF += frac[p.k]; cntF++; } });
 
     const items = [];
-    if(numer > 0){
-      contrib.forEach(c=>{
-        const share = c.units / numer;
-        const gi = g * share;
-        c.parts.forEach(k=>{ gains[k] += gi / c.parts.length; });
-        items.push({ name: c.ex.name, text: c.units + c.ex.unit, gain: gi, parts: c.parts });
+    vis.forEach(ex=>{
+      const c = d[ex.id] || 0;
+      if(c <= 0) return;
+      const t = ex.target || 0;
+      if(t <= 0) return;
+      const m = Math.min(c, t);
+      const ks = partsOf(ex);
+      let bump = 0;
+      ks.forEach(k=>{
+        if(gains[k] === undefined) return;
+        const den = sumM[k] || 0;
+        if(den > 0) bump += gains[k] * (m / den);
       });
-    }
-    PART_DEFS.forEach(p=>{ vals[p.k] += gains[p.k]; });
-    const rec = { date, C, g, gains, items };
+      items.push({ name: ex.name, text: c + ex.unit, parts: ks, gain: bump });
+    });
+
+    const rec = { date: date, gains: gains, items: items, C: cntF ? sumF / cntF : 0 };
     perDay.push(rec);
     if(date === todayKey) today = rec;
   });
 
-  let total = 0;
-  PART_DEFS.forEach(p=>{ total += vals[p.k]; });
-
-  let lvl = 1, need = 0.5, prog = total - 6;
-  while(prog >= need && lvl < 99){ prog -= need; lvl++; need = 0.5 + 0.25 * (lvl - 1); }
+  const avg = PART_DEFS.reduce((s,p)=> s + vals[p.k], 0) / PART_DEFS.length;
+  let lvl = 1, need = 0.02, prog = avg - PART_INIT;
+  while(prog >= need && lvl < 99){ prog -= need; lvl++; need = 0.02 + 0.01 * (lvl - 1); }
 
   let streak = 0;
   for(let i = 0; i < 3650; i++){
-    if(hasRecord(addDays(todayKey, -i))) streak++;
+    const key = addDays(todayKey, -i);
+    const dd = store.days[key];
+    const has = dd && vis.some(e=> (dd[e.id] || 0) > 0);
+    if(has) streak++;
     else if(i === 0) continue;
     else break;
   }
 
   let best = PART_DEFS[0];
   PART_DEFS.forEach(p=>{ if(vals[p.k] > vals[best.k]) best = p; });
-  let title = PART_TITLE[best.k];
-  if(streak >= 100) title = '苦行 III · ' + title;
-  else if(streak >= 30) title = '苦行 II · ' + title;
-  else if(streak >= 7) title = '苦行 · ' + title;
+  let rank = '亚健康';
+  for(let i = 0; i < PART_RANKS.length; i++){
+    if(avg < PART_RANKS[i][0]){ rank = PART_RANKS[i][1]; break; }
+  }
+  const title = rank + ' · ' + best.name + '强';
 
-  const week = perDay.filter(r=> r.date >= addDays(todayKey, -6)).reduce((s,r)=> s + r.g, 0);
-  return { vals, total, lvl, prog, need, streak, title, today, week, unmapped };
+  const gToday = today ? PART_DEFS.reduce((s,p)=> s + (today.gains[p.k] || 0), 0) : 0;
+
+  return { vals:vals, avg:avg, lvl:lvl, prog:prog, need:need, streak:streak, title:title,
+           today:today, gToday:gToday, best:best };
 }
 
 function renderSys(){
   const r = computeParts();
   $('sysLv').textContent = 'Lv.' + r.lvl;
-  $('sysSum').textContent = '总部位 ' + r.total.toFixed(2) + ' · 今日 +' + (r.today ? r.today.g : 0).toFixed(3);
+  $('sysSum').textContent = '平均 ' + r.avg.toFixed(3) + ' · 今日 +' + r.gToday.toFixed(4);
   $('sysTitle').textContent = r.title;
 }
 
 function openSys(){
   const r = computeParts();
   $('sysLvBig').innerHTML = r.lvl + '<small>级</small>';
-  $('sysXpText').textContent = r.prog.toFixed(2) + ' / ' + r.need.toFixed(2);
+  $('sysXpText').textContent = r.prog.toFixed(3) + ' / ' + r.need.toFixed(3);
   $('sysXpFill').style.width = Math.max(0, Math.min(100, r.prog / r.need * 100)) + '%';
+
+  const diff = PART_NORMAL - r.avg;
+  $('sysBase').innerHTML = '正常成年男性 ' + PART_NORMAL.toFixed(2) + ' · 当前平均 ' + r.avg.toFixed(3) +
+    ' · ' + (diff > 0 ? '距正常还差 ' + diff.toFixed(3) : '已超出正常 ' + (-diff).toFixed(3));
 
   $('sysAttrs').innerHTML = PART_DEFS.map(p=>{
     const v = r.vals[p.k];
-    const d = r.today ? r.today.gains[p.k] : 0;
-    const w = Math.min(100, Math.max(3, v / 5 * 100));
+    const d = r.today ? (r.today.gains[p.k] || 0) : 0;
+    const w = Math.min(100, Math.max(3, (v - 0.6) / (PART_LIMIT - 0.6) * 100));
     return '<div class="attr"><div class="an">' + p.name + '</div>'
       + '<div class="at"><i style="width:' + w.toFixed(1) + '%;background:' + p.color + '"></i></div>'
-      + '<div class="av">' + v.toFixed(2) + '</div>'
-      + '<div class="ad" style="color:' + (d > 0 ? p.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(3) : '+0.000') + '</div></div>';
+      + '<div class="av">' + v.toFixed(3) + '</div>'
+      + '<div class="ad" style="color:' + (d > 0 ? p.color : 'var(--t3)') + '">' + (d > 0 ? '+' + d.toFixed(4) : '+0.0000') + '</div></div>';
   }).join('');
 
   $('sysScore').innerHTML = Math.round((r.today ? r.today.C : 0) * 100) + '<i> 分</i>';
-  $('sysToday').textContent = '+' + (r.today ? r.today.g : 0).toFixed(3);
+  $('sysToday').innerHTML = '+' + r.gToday.toFixed(3);
   $('sysStreak').innerHTML = r.streak + '<i> 天</i>';
 
   const rows = r.today ? r.today.items.slice() : [];
-  const list = rows.map(it=>{
-    const ps = it.parts.map(k=> PART_MAP[k].name).join('·');
-    return '<div class="sysrow"><span class="sn">' + esc(it.name) + '</span>'
-      + '<span class="st">' + esc(it.text) + '</span>'
-      + '<span class="sp">' + esc(ps) + '</span>'
-      + '<span class="sg' + (it.gain > 0 ? '' : ' dim') + '">' + (it.gain > 0 ? '+' + it.gain.toFixed(4) : '+0.0000') + '</span></div>';
-  });
-  if(r.unmapped > 0){
-    list.push('<div class="sysrow"><span class="sn" style="color:var(--t3);font-weight:400">有 ' + r.unmapped + ' 个动作没设部位，没算进去</span></div>');
-  }
-  $('sysLogList').innerHTML = list.length ? list.join('')
+  $('sysLogList').innerHTML = rows.length
+    ? rows.map(it=>{
+        const chips = it.parts.map(k=> '<i class="sp" style="color:' + PART_MAP[k].color + '">' + PART_MAP[k].name + '</i>').join('');
+        return '<div class="sysrow"><span class="sn">' + esc(it.name) + '</span><span class="st">' + esc(it.text) + '</span>'
+          + '<span class="spbox">' + chips + '</span>'
+          + '<span class="sg' + (it.gain > 0 ? '' : ' dim') + '">' + (it.gain > 0 ? '+' + it.gain.toFixed(4) : '+0.0000') + '</span></div>';
+      }).join('')
     : '<div class="sysrow"><span class="sn" style="color:var(--t3);font-weight:400">今天还没有记录</span></div>';
 
   $('sysModal').classList.add('show');
