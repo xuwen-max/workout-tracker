@@ -541,6 +541,8 @@ function normalize(s){
       // 老版本数据没有 target 字段：默认动作沿用推荐目标，自定义动作不设目标
       e.target = defTarget[e.id] || 0;
     }
+    // 老版本隐藏项没有日期，按今天算，避免把过去的日子一起吞掉
+    if(e.hidden && !e.hiddenAt) e.hiddenAt = todayStr();
   });
   if(!s.days || typeof s.days !== 'object') s.days = {};
   s.settings = s.settings || {};
@@ -583,8 +585,14 @@ function setCount(exId, date, val){
   store.days[date][exId] = Math.max(0, Math.min(9999, Math.round(val)||0));
   save();
 }
-function visibleExercises(){
-  return store.exercises.filter(e=>!e.hidden);
+/* 隐藏是从“哪天隐藏的”开始生效的：那之前的日子照旧显示、照旧算属性 */
+function hiddenOn(ex, date){
+  if(!ex.hidden) return false;
+  return date >= (ex.hiddenAt || '0000-00-00');
+}
+function visibleExercises(date){
+  const d = date || currentDate || todayStr();
+  return store.exercises.filter(e=>!hiddenOn(e, d));
 }
 function dayTotal(date){
   const d = store.days[date] || {};
@@ -756,6 +764,7 @@ exList.addEventListener('click', e=>{
     if(!ex) return;
     if(confirm(`从列表隐藏「${ex.name}」？\n历史记录会保留，列表下方和设置里都能恢复。`)){
       ex.hidden = true;
+      ex.hiddenAt = todayStr();
       save(); renderList(); renderCal(); renderDay(); syncSettings();
       showToast('已隐藏，列表下方可恢复');
     }
@@ -769,6 +778,7 @@ $('hidBar').addEventListener('click', e=>{
   const ex = store.exercises.find(x=>x.id===b.dataset.id);
   if(!ex) return;
   ex.hidden = false;
+  delete ex.hiddenAt;
   save(); renderList(); renderCal(); renderDay(); syncSettings();
   showToast('已恢复「' + ex.name + '」');
 });
@@ -1024,10 +1034,11 @@ function renderDay(){
     const c = dd[ex.id] || 0;
     if(c > 0){
       done++;
-      const ok = ex.target > 0 && c >= ex.target && !ex.hidden;
+      const hd = hiddenOn(ex, d);
+      const ok = ex.target > 0 && c >= ex.target && !hd;
       if(ok) hit++;
-      rows.push(`<div class="drrow${ex.hidden?' off':''}">
-        <span class="drn">${esc(ex.name)}${ex.hidden?' <b class="drh off">已隐藏</b>':''}${ok?' <b class="drh">达标</b>':''}</span>
+      rows.push(`<div class="drrow${hd?' off':''}">
+        <span class="drn">${esc(ex.name)}${hd?' <b class="drh off">已隐藏</b>':''}${ok?' <b class="drh">达标</b>':''}</span>
         <span class="drv">${c}<i>${esc(ex.unit)}</i></span>
       </div>`);
     }
@@ -1037,7 +1048,7 @@ function renderDay(){
     ? rows.join('')
     : `<div class="drempty">${diff===0 ? '今天还没有记录，点上面的 ＋ 开始' : '这天没有记录'}</div>`;
 
-  const withTarget = visibleExercises().filter(x=>x.target>0).length;
+  const withTarget = visibleExercises(d).filter(x=>x.target>0).length;
   $('drFoot').innerHTML = done
     ? `${done} 个动作有记录${withTarget?` · 达标 ${hit}/${withTarget}`:''}`
     : '';
@@ -1198,6 +1209,7 @@ $('hidList').addEventListener('click', e=>{
   const ex = store.exercises.find(x=>x.id===b.dataset.id);
   if(!ex) return;
   ex.hidden = false;
+  delete ex.hiddenAt;
   save(); renderList(); renderCal(); renderDay(); syncSettings();
   showToast('已恢复「' + ex.name + '」');
 });
@@ -1242,6 +1254,7 @@ $('importFile').addEventListener('change', e=>{
           unit: units.indexOf(x.unit) >= 0 ? x.unit : '组',
           target: (x.target === undefined || x.target === null || x.target === '') ? undefined : clamp(x.target, 9999),
           hidden: !!x.hidden,
+    hiddenAt: x.hiddenAt || '',
         }));
       if(!exercises.length) throw new Error('no exercise');
 
@@ -1379,7 +1392,6 @@ const PART_RANKS = [
 ];
 
 function computeParts(){
-  const vis = visibleExercises();
   const vals = {};
   PART_DEFS.forEach(p=>{ vals[p.k] = PART_INIT; });
   const todayKey = todayStr();
@@ -1388,6 +1400,7 @@ function computeParts(){
   let today = null;
 
   Object.keys(store.days).sort().forEach(date=>{
+    const vis = visibleExercises(date);
     const d = store.days[date] || {};
     const perPart = {};
     PART_DEFS.forEach(p=>{ perPart[p.k] = []; });
@@ -1462,7 +1475,8 @@ function computeParts(){
   for(let i = 0; i < 3650; i++){
     const key = addDays(todayKey, -i);
     const dd = store.days[key];
-    const has = dd && vis.some(e=> (dd[e.id] || 0) > 0);
+    const visDay = visibleExercises(key);
+    const has = dd && visDay.some(e=> (dd[e.id] || 0) > 0);
     if(has) streak++;
     else if(i === 0) continue;
     else break;
